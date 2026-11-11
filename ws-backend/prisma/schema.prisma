@@ -1,0 +1,639 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Для Админа ✅
+enum AdminRole {
+  OWNER
+  MANAGER
+  CONTENT
+}
+
+model Admin {
+  id       String    @id @default(uuid())
+  username String    @unique
+  password String
+  name     String?
+  role     AdminRole @default(OWNER) // существующие админы остаются владельцами
+  active   Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+}
+
+// Для Пользователя ✅
+model User {
+  id         String  @id @default(uuid())
+  firstName  String?
+  lastName   String?
+  middleName String?
+  email      String? @unique
+  phone      String? @unique
+  avatar     String? @default("")
+
+  password String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  order     Order[]
+}
+
+// Для Блога
+model BlogCategory {
+  id   String @id @default(uuid())
+  name String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  blog      Blog[]
+}
+
+model Blog {
+  id             String       @id @default(uuid())
+  title          String
+  slug           String       @unique
+  content        String
+  category       BlogCategory @relation(fields: [blogCategoryId], references: [id])
+  blogCategoryId String
+  image          String?
+
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  blogSteps BlogSteps[]
+}
+
+model BlogSteps {
+  id      String @id @default(uuid())
+  title   String
+  content String
+  blog    Blog   @relation(fields: [blogId], references: [id])
+  blogId  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id        Int        @id @default(autoincrement())
+  name      String // Смартфоны, Планшеты, Ноутбуки...
+  icon      String? // ixtiyoriy: frontendda ikonka uchun
+  slug      String?    @unique
+  order     Int        @default(0) // порядок раздела на сайте
+  hidden    Boolean    @default(false) // скрыт на сайте (меню, фильтры, каталог)
+  allLabel  String? // название вкладки «Все» (например «Все аксессуары»)
+  products  Product[]
+  subgroups Subgroup[]
+  createdAt DateTime   @default(now())
+}
+
+// Подгруппа раздела — вкладка внутри категории («Чехлы», «Защитные стёкла»…). Товар привязан к id, а не к названию.
+model Subgroup {
+  id         Int       @id @default(autoincrement())
+  categoryId Int
+  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  slug       String
+  order      Int       @default(0)
+  hidden     Boolean   @default(false)
+  keywords   String    @default("") // слова автоподбора через запятую
+  products   Product[]
+  createdAt  DateTime  @default(now())
+
+  @@unique([categoryId, slug])
+  @@index([categoryId])
+}
+
+// Старый адрес -> новый (301). Заполняется при смене адреса раздела или подгруппы.
+model SlugRedirect {
+  id        Int      @id @default(autoincrement())
+  from      String   @unique
+  to        String
+  createdAt DateTime @default(now())
+}
+
+model Brand {
+  id        Int       @id @default(autoincrement())
+  name      String
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model ProductModel {
+  id        Int       @id @default(autoincrement())
+  name      String
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id          Int       @id @default(autoincrement())
+  title       String // Smartfon iPhone 17 128 GB
+  // price       Float
+  // oldPrice    Float? // chegirmadan oldingi narx
+  // discount    Int? // % chegirma
+  rating      Float? // o'rtacha baho
+  isAvailable Boolean   @default(true)
+  isNew       Boolean   @default(false)
+  isHit       Boolean   @default(false)
+  isHero      Boolean   @default(false) // главный баннер (hero) на главной
+  // images      Json //Фотографии товара
+  article     String?
+  description String?
+  slug        String    @unique
+  brandId     Int
+  brand       Brand     @relation(fields: [brandId], references: [id])
+  categoryId  Int
+  category    Category  @relation(fields: [categoryId], references: [id])
+  subgroupId  Int?
+  subgroup    Subgroup? @relation(fields: [subgroupId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // // Общие характеристики
+  // Тип
+  type   String?
+  // Класс
+  class  String?
+  // Линейка
+  line   String?
+  // Серия
+  series String?
+
+  // // Система
+  // Операционная система 
+  system  String?
+  // Версия операционной системы
+  version String?
+
+  // // Экран
+  // Диагональ
+  diagonal    String?
+  // Размеры смартфона
+  size        String?
+  // Тип экрана 
+  screenType  String?
+  // Разрешение
+  resolution  String?
+  // Частота обновления экрана
+  refreshRate String?
+  // Плотность пикселей
+  density     String?
+  // Максимальная яркость экрана
+  brightness  String?
+  // Стекло
+  glass       String?
+  // Always On Display
+  aod         String?
+
+  akb String?
+
+  isBt Boolean @default(false)
+
+  condition   Condition?    @relation(fields: [conditionId], references: [id])
+  conditionId String?
+  model       ProductModel? @relation(fields: [modelId], references: [id])
+  modelId     Int?
+  // memories    Memory[] // implicit many-to-many
+
+  variants ProductVariant[]
+
+  @@index([categoryId])
+  @@index([subgroupId])
+  @@index([brandId])
+  @@index([modelId])
+  @@index([conditionId])
+  @@index([createdAt])
+}
+
+model Memory {
+  id        Int              @id @default(autoincrement())
+  name      String // 128 GB, 256 GB, 512 GB
+  variants  ProductVariant[]
+  createdAt DateTime         @default(now())
+}
+
+model ProductVariant {
+  id          String  @id @default(uuid())
+  product     Product @relation(fields: [productId], references: [id])
+  productId   Int
+  memory      Memory  @relation(fields: [memoryId], references: [id])
+  memoryId    Int
+  price       Float
+  oldPrice    Float?
+  discount    Int?
+  isAvailable Boolean @default(true)
+  description String?
+
+  color   Color @relation(fields: [colorId], references: [id])
+  colorId Int
+  images  Json?
+
+  // for clock
+  diagonal String?
+  size     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // sim type
+  simType   SimType? @relation(fields: [simTypeId], references: [id])
+  simTypeId String?
+
+  // Multiple simType uchun many-to-many
+  simTypes ProductVariantSimType[]
+
+  // TO'G'RI UNIQUE CONSTRAINT:
+  // Bir xil product, memory VA color kombinatsiyasi takrorlanmasligi kerak
+  @@unique([productId, memoryId, colorId, diagonal, size])
+  @@index([productId])
+  @@index([isAvailable])
+}
+
+// Join table
+model ProductVariantSimType {
+  id               String         @id @default(uuid())
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  productVariantId String
+  price            Float?
+  simType          SimType        @relation(fields: [simTypeId], references: [id])
+  simTypeId        String
+}
+
+model SimType {
+  id              String                  @id @default(uuid())
+  name            String                  @unique
+  productVariants ProductVariant[]
+  variantMany     ProductVariantSimType[]
+}
+
+model Color {
+  id   Int     @id @default(autoincrement())
+  name String // Qora, Oq, Yashil...
+  hex  String?
+
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  productVariants ProductVariant[]
+}
+
+model Condition {
+  id   String @id @default(uuid())
+  name String
+
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Order {
+  id        String   @id @default(uuid())
+  products  Json
+  totalSum  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+}
+
+model ServiceBrand {
+  id    String @id @default(uuid())
+  name  String
+  slug  String @unique
+  image String
+
+  models ServiceModel[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ServiceModel {
+  id   String @id @default(uuid())
+  name String
+  slug String @unique
+
+  serviceBrand   ServiceBrand? @relation(fields: [serviceBrandId], references: [id])
+  serviceBrandId String?
+
+  services Service[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Service {
+  id            String @id @default(uuid())
+  name          String
+  slug          String @unique
+  laborOnly     Int
+  laborWithPart Int
+
+  serviceModel   ServiceModel? @relation(fields: [serviceModelId], references: [id])
+  serviceModelId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Banner {
+  id          String @id @default(uuid())
+  title       String
+  description String
+  imgPc       String
+  imgMobile   String
+
+  reatedAt  DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Info {
+  id          String  @id @default(uuid())
+  name        String
+  description String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Заявки с сайта (заказы, трейд-ин, ремонт, чат-консультант…) ✅
+enum LeadType {
+  ORDER
+  TRADE
+  QUICK
+  QA
+  SPECIAL
+  REPAIR
+  HELP
+  PICKER
+  CHAT
+  OTHER
+}
+
+enum LeadStatus {
+  NEW
+  IN_WORK
+  WAITING // ждём клиента
+  DONE
+  CANCELED
+  SPAM
+}
+
+enum LeadTgStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Lead {
+  id       String     @id @default(uuid())
+  type     LeadType
+  status   LeadStatus @default(NEW)
+  name     String?
+  phone    String?
+  email    String?
+  source   String? // страница сайта, откуда отправлена форма
+  consent  Boolean    @default(false)
+  totalSum Int?
+  rows     Json // [{ k, v }] — поля как их увидит менеджер
+  payload  Json? // сырые данные формы (товары заказа и т.п.)
+  ip       String?
+
+  tgStatus    LeadTgStatus @default(PENDING)
+  tgMessageId Int?
+  tgError     String?
+  tgSentAt    DateTime?
+
+  takenBy     String? // кто нажал «Взял в работу»
+  managerNote String?
+
+  // заказы из личного кабинета
+  number     Int       @unique @default(autoincrement()) // номер заказа: WS-1001…
+  orderStep  Int       @default(0) // 0 Принят · 1 Подтверждён · 2 Собран · 3 В пути · 4 Получен
+  pointsUsed Int       @default(0)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerId String?
+
+  // чат-консультант: одна заявка = один диалог посетителя
+  chatSession String? @unique
+
+  // админка: ответственный и комментарии
+  assignee String?
+  notes    LeadNote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type, createdAt])
+  @@index([status, createdAt])
+  @@index([phone])
+  @@index([customerId])
+}
+
+// Личный кабинет покупателя (вход по номеру телефона, без SMS) ✅
+model Customer {
+  id    String  @id @default(uuid())
+  phone String  @unique // только цифры: 79991234567
+  name  String?
+  email String?
+  pts   Int     @default(0) // бонусные баллы, 1 балл = 1 ₽
+  soc   Json    @default("{}") // { tg: 1, vk: 1 } — за какие подписки уже начислено
+  prefs Json    @default("{}") // { sms, tg, mail } — false = выключено
+
+  note      String?
+  addresses CustomerAddress[]
+  leads     Lead[]
+  points    PointsLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CustomerAddress {
+  id         String   @id @default(uuid())
+  address    String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, address])
+}
+
+model LeadNote {
+  id        String   @id @default(uuid())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId    String
+  user      String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
+}
+
+// Покупатели: заметка менеджера и журнал баллов
+model PointsLog {
+  id         String   @id @default(uuid())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  delta      Int
+  reason     String
+  user       String?
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+}
+
+// Настройки сайта: тексты, доставка, бонусы, услуги, FAQ, SEO, документы, ремонт, трейд-ин… ✅
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+enum PromoType {
+  RUB
+  PCT
+}
+
+model Promo {
+  id     String    @id @default(uuid())
+  code   String    @unique
+  type   PromoType @default(RUB)
+  value  Int
+  minSum Int       @default(0)
+  until  DateTime?
+  limit  Int       @default(0) // 0 — без ограничения
+  used   Int       @default(0)
+  on     Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Certificate {
+  id      String   @id @default(uuid())
+  code    String   @unique
+  nominal Int
+  balance Int
+  until   DateTime
+  buyer   String?
+
+  createdAt DateTime @default(now())
+}
+
+enum CampaignPlace {
+  HERO // плашка над заголовком на главной
+  PROMO // карточки на странице акций
+}
+
+model Campaign {
+  id    String        @id @default(uuid())
+  title String
+  text  String        @default("")
+  link  String        @default("")
+  place CampaignPlace @default(PROMO)
+  from  DateTime?
+  to    DateTime?
+  on    Boolean       @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum ModerationStatus {
+  PENDING
+  PUBLISHED
+  HIDDEN
+}
+
+model Review {
+  id          String           @id @default(uuid())
+  productName String
+  productSlug String?
+  author      String
+  rating      Int
+  text        String
+  reply       String           @default("")
+  status      ModerationStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([productSlug])
+}
+
+model Question {
+  id          String           @id @default(uuid())
+  productName String
+  productSlug String?
+  question    String
+  answer      String           @default("")
+  status      ModerationStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([productSlug])
+}
+
+enum WatchKind {
+  STOCK
+  PRICE
+}
+
+// «Сообщить, когда появится / подешевеет»
+model WatchSub {
+  id          String    @id @default(uuid())
+  kind        WatchKind
+  productName String
+  productSlug String?
+  variant     String    @default("")
+  phone       String
+  done        Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+
+  @@index([done, createdAt])
+}
+
+// Б/У техника
+model UsedDevice {
+  id        String  @id @default(uuid())
+  name      String
+  memory    String  @default("")
+  color     String  @default("")
+  hex       String  @default("#DDE2EA")
+  price     Int
+  condition String  @default("Хорошее")
+  battery   Int     @default(0)
+  kit       String  @default("")
+  warranty  String  @default("3 месяца")
+  inStock   Boolean @default(true)
+  note      String  @default("")
+  photos    Json    @default("[]") // пути файлов в uploads, как у товаров
+  sort      Int     @default(0)
+
+  // только для админки (на сайт не отдаются)
+  imei   String?
+  serial String?
+  cost   Int? // закупочная цена
+  source String? // у кого куплен
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Журнал изменений в админке
+model AuditLog {
+  id        String   @id @default(uuid())
+  user      String
+  section   String
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

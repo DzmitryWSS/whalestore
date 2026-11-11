@@ -1,0 +1,130 @@
+/* Old admin pages (Справочники, Товары, add/edit sheets) use shadcn components + Tailwind.
+   Here they are re-skinned to the look of v2/admin.html. Radix sheets/dialogs render in a portal under <body>,
+   so everything is scoped with body:has(.app) instead of .app. Only looks change, no logic. */
+body:has(.app){--adm-r:14px}
+
+/* page wrapper of the old pages */
+.app .page>div[class*="F6F9FC"]{background:none!important;padding:0!important;min-height:0!important;height:auto!important;gap:18px!important;overflow:visible!important;display:flex;flex-direction:column}
+.app .page h1{font-size:18px;font-weight:600;letter-spacing:-.01em;color:var(--fg)}
+.app .page h2{color:var(--fg)}
+
+/* buttons */
+body:has(.app) [data-slot=button]{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:auto;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:14px;font-weight:500;box-shadow:none;white-space:nowrap;text-decoration:none}
+body:has(.app) [data-slot=button]:hover{border-color:var(--muted);background:var(--surface)}
+body:has(.app) [data-slot=button][class*="bg-primary"]{background:var(--accent);border-color:var(--accent);color:#fff}
+body:has(.app) [data-slot=button][class*="bg-primary"]:hover{background:#255ce6;border-color:#255ce6}
+body:has(.app) [data-slot=button][class*="bg-destructive"]{background:var(--surface);border-color:var(--line);color:var(--bad)}
+body:has(.app) [data-slot=button][class*="bg-destructive"]:hover{border-color:var(--bad)}
+body:has(.app) [data-slot=button][class*="hover:bg-accent"]:not([class*="border"]){border-color:transparent;background:none}
+body:has(.app) [data-slot=button][class*="size-"],body:has(.app) [data-slot=button][class*="h-8"]{min-height:30px;padding:0 10px;font-size:13px;border-radius:8px}
+body:has(.app) [data-slot=button]:disabled{opacity:.45;cursor:not-allowed}
+body:has(.app) [data-slot=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:none}
+
+/* inputs */
+body:has(.app) [data-slot=input],body:has(.app) [data-slot=textarea]{min-height:36px;height:auto;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);padding:0 10px;font-size:14px;box-shadow:none;min-width:0}
+body:has(.app) [data-slot=textarea]{padding:10px;min-height:90px;line-height:1.5}
+body:has(.app) [data-slot=input]::placeholder,body:has(.app) [data-slot=textarea]::placeholder{color:var(--muted);opacity:.8}
+body:has(.app) [data-slot=input]:focus-visible,body:has(.app) [data-slot=textarea]:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+body:has(.app) [data-slot=label],body:has(.app) [data-slot=form-label]{font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.4}
+body:has(.app) [data-slot=form-item]{display:flex;flex-direction:column;gap:5px}
+body:has(.app) [data-slot=form-message]{font-size:12px;color:var(--bad)}
+body:has(.app) [data-slot=form-description]{font-size:12px;color:var(--muted)}
+body:has(.app) [data-slot=checkbox]{border-color:var(--line);border-radius:4px}
+body:has(.app) [data-slot=checkbox][data-state=checked]{background:var(--accent);border-color:var(--accent);color:#fff}
+body:has(.app) select:not(.sel):not(.in){min-height:36px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);padding:0 10px;font-size:14px}
+body:has(.app) input[type=file]{font-size:13px;color:var(--muted)}
+
+/* tables */
+.app [data-slot=table-container]{overflow-x:auto;border:1px solid var(--line);border-radius:var(--adm-r);background:var(--surface)}
+.app [data-slot=table]{border-collapse:collapse;width:100%;font-size:13.5px}
+.app [data-slot=table-header] [data-slot=table-row]{border-bottom:1px solid var(--line)}
+.app [data-slot=table-head]{height:auto;font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:10px 12px;white-space:nowrap;background:var(--surface)}
+.app [data-slot=table-row]{border-bottom:1px solid var(--line);transition:background .12s}
+.app [data-slot=table-body] [data-slot=table-row]:hover{background:var(--tile)}
+.app [data-slot=table-body] [data-slot=table-row]:last-child{border-bottom:0}
+.app [data-slot=table-cell]{padding:8px 12px;vertical-align:middle;color:var(--fg);white-space:normal}
+.app [data-slot=table-cell].font-medium{font-weight:600}
+.app [data-slot=table-cell] img{border-radius:8px}
+
+/* sheets = the drawer of v2/admin.html */
+body:has(.app) [data-slot=sheet-overlay]{background:rgba(11,18,32,.45)}
+body:has(.app) [data-slot=sheet-content]{background:var(--bg);color:var(--fg);padding:0!important;gap:0;border-left:1px solid var(--line);box-shadow:-10px 0 40px rgba(0,0,0,.2);width:min(640px,100%)!important;max-width:100%;min-width:0!important}
+@media (min-width:1000px){body:has(.app) [data-slot=sheet-content]{width:min(720px,60vw)!important}}
+body:has(.app) [data-slot=sheet-header]{display:flex;flex-direction:row;align-items:center;gap:10px;padding:16px 56px 16px 20px;border-bottom:1px solid var(--line);background:var(--surface);text-align:left}
+body:has(.app) [data-slot=sheet-title]{margin:0;font-size:18px;font-weight:600;color:var(--fg);flex:1;min-width:0}
+body:has(.app) [data-slot=sheet-description]{font-size:13px;color:var(--muted)}
+body:has(.app) [data-slot=sheet-content]>*:not([data-slot=sheet-header]):not(button){padding-left:20px;padding-right:20px}
+body:has(.app) [data-slot=sheet-content]>form,body:has(.app) [data-slot=sheet-content]>div:not([data-slot=sheet-header]){margin-top:0!important;padding-top:18px;padding-bottom:24px;display:flex;flex-direction:column;gap:14px}
+body:has(.app) [data-slot=sheet-content]>form>*,body:has(.app) [data-slot=sheet-content]>div:not([data-slot=sheet-header])>*{margin-top:0}
+body:has(.app) [data-slot=sheet-content]>form.space-y-8>*+*,body:has(.app) [data-slot=sheet-content] .space-y-8>*+*{margin-top:0}
+body:has(.app) [data-slot=sheet-content] .space-y-6>*+*,body:has(.app) [data-slot=sheet-content] .space-y-4>*+*{margin-top:0}
+body:has(.app) [data-slot=sheet-content]>button[type=button]{top:14px;right:14px;border-radius:8px;opacity:1;min-height:0}
+body:has(.app) [data-slot=sheet-footer]{padding:12px 20px;border-top:1px solid var(--line);background:var(--surface);display:flex;gap:8px;justify-content:flex-end}
+
+/* dialogs and popovers = cards */
+body:has(.app) [data-slot=dialog-overlay]{background:rgba(11,18,32,.45)}
+body:has(.app) [data-slot=dialog-content]{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:var(--adm-r);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+body:has(.app) [data-slot=dialog-title]{font-size:18px;font-weight:600;color:var(--fg)}
+body:has(.app) [data-slot=dialog-description]{color:var(--muted);font-size:13px}
+body:has(.app) [data-slot=popover-content],body:has(.app) [data-slot=dropdown-menu-content]{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+body:has(.app) [data-slot=dropdown-menu-item]:focus,body:has(.app) [data-slot=dropdown-menu-item]:hover{background:var(--tile)}
+body:has(.app) [data-slot=badge]{border-radius:999px;font-size:12px;font-weight:600;padding:2px 9px}
+body:has(.app) [data-slot=separator]{background:var(--line)}
+body:has(.app) [data-slot=tabs-list]{background:var(--tile);border-radius:10px;padding:3px}
+body:has(.app) [data-slot=tabs-trigger]{border-radius:8px;font-size:13.5px;color:var(--muted)}
+body:has(.app) [data-slot=tabs-trigger][data-state=active]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+body:has(.app) [data-slot=card]{background:var(--surface);border:1px solid var(--line);border-radius:var(--adm-r);box-shadow:none;color:var(--fg)}
+
+/* toasts in the admin (Sonner) */
+body:has(.app) .adm-toast{display:flex;align-items:center;gap:12px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 30px rgba(11,18,32,.3);width:var(--width,360px)}
+body:has(.app) .adm-toast [data-icon]{display:none}
+
+/* sheet: visible "Закрыть" instead of the invisible icon, no big Tailwind margins between form rows */
+body:has(.app) [data-slot=sheet-content]>button:last-child{position:absolute;top:12px;right:16px;opacity:1;min-height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;font-weight:500;color:var(--fg);cursor:pointer}
+body:has(.app) [data-slot=sheet-content]>button:last-child::after{content:"Закрыть"}
+body:has(.app) [data-slot=sheet-content]>form>*,body:has(.app) [data-slot=sheet-content]>div>*{margin-block:0!important}
+body:has(.app) [data-slot=card-content][class*="space-y-"]{display:flex;flex-direction:column;gap:14px}
+body:has(.app) [data-slot=card-content][class*="space-y-"]>*{margin-block:0!important}
+body:has(.app) [data-slot=sheet-content] form{gap:14px}
+/* the old pages repeat the page title: the top bar already shows it */
+.app .page>div[class*="F6F9FC"]>div:first-child{justify-content:flex-end}
+.app .page>div[class*="F6F9FC"]>div:first-child h1{display:none}
+
+/* add/edit product sheets: shadcn cards and Tailwind grays → admin cards, fields and theme colours (light + dark) */
+body:has(.app) [data-slot=sheet-header]{flex-direction:column;align-items:flex-start;gap:2px}
+body:has(.app) [data-slot=sheet-title]{font-size:18px!important;line-height:1.3}
+body:has(.app) [data-slot=card]{padding:18px!important;gap:12px!important;border-radius:var(--adm-r)}
+body:has(.app) [data-slot=card-header]{padding:0!important;gap:4px}
+body:has(.app) [data-slot=card-content]{padding:0!important}
+body:has(.app) [data-slot=card-title]{font-size:14px!important;font-weight:600;line-height:1.35;color:var(--fg)}
+body:has(.app) [data-slot=card-description]{font-size:12.5px;color:var(--muted)}
+body:has(.app) [data-slot=sheet-content] select,.app .page select:not(.sel){min-height:36px;height:auto!important;border:1px solid var(--line)!important;border-radius:9px!important;background-color:var(--surface)!important;color:var(--fg);padding:0 30px 0 10px;font-size:14px;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235A667A' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+body:has(.app) [data-slot=sheet-content] select:focus,.app .page select:not(.sel):focus{border-color:var(--accent)!important;outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+body:has(.app) [data-slot=sheet-content] [class*="border-gray-"],.app .page [class*="border-gray-"]{border-color:var(--line)!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-gray-50"],body:has(.app) [data-slot=sheet-content] [class*="bg-gray-100"],.app .page [class*="bg-gray-50"],.app .page [class*="bg-gray-100"]{background-color:var(--tile)!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-white"],.app .page [class*="bg-white"]{background-color:var(--surface)!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-amber-50"]{background-color:var(--warn-soft)!important;border-color:transparent!important;color:var(--warn)!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-blue-50"]{background-color:var(--accent-soft)!important;color:var(--accent-ink)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-gray-"],.app .page [class*="text-gray-"]{color:var(--muted)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-amber-"]{color:var(--warn)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-black"],body:has(.app) [data-slot=sheet-content] [class*="text-gray-900"],body:has(.app) [data-slot=sheet-content] [class*="text-gray-800"]{color:var(--fg)!important}
+body:has(.app) [data-slot=sheet-content] [class*="border-dashed"]{border-color:var(--line)!important;background:var(--surface)}
+body:has(.app) [data-slot=sheet-content] [class*="bg-red-500"]{background:var(--bad)!important}
+body:has(.app) [data-slot=command]{background:var(--surface);color:var(--fg)}
+body:has(.app) [data-slot=command-input-wrapper]{border-color:var(--line)}
+body:has(.app) [data-slot=command-item][data-selected=true]{background:var(--tile);color:var(--fg)}
+
+/* any light Tailwind tint / white border inside the old admin forms follows the admin theme (no white blocks in dark mode) */
+body:has(.app) [data-slot=sheet-content] *,body:has(.app) [data-slot=dialog-content] *,.app .page [data-slot=card] *{border-color:var(--line)}
+body:has(.app) [data-slot=sheet-content] [class*="bg-orange-"],body:has(.app) [data-slot=sheet-content] [class*="bg-amber-"],body:has(.app) [data-slot=sheet-content] [class*="bg-yellow-"],.app .page [class*="bg-orange-"],.app .page [class*="bg-amber-"],.app .page [class*="bg-yellow-"]{background-color:var(--warn-soft)!important;border-color:transparent!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-blue-"],body:has(.app) [data-slot=sheet-content] [class*="bg-indigo-"],body:has(.app) [data-slot=sheet-content] [class*="bg-sky-"],body:has(.app) [data-slot=sheet-content] [class*="bg-cyan-"],.app .page [class*="bg-blue-"],.app .page [class*="bg-sky-"]{background-color:var(--accent-soft)!important;border-color:transparent!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-green-"],body:has(.app) [data-slot=sheet-content] [class*="bg-emerald-"],body:has(.app) [data-slot=sheet-content] [class*="bg-teal-"],.app .page [class*="bg-emerald-"]{background-color:var(--ok-soft)!important;border-color:transparent!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-red-50"],body:has(.app) [data-slot=sheet-content] [class*="bg-red-100"],body:has(.app) [data-slot=sheet-content] [class*="bg-rose-"],body:has(.app) [data-slot=sheet-content] [class*="bg-pink-"]{background-color:var(--bad-soft)!important;border-color:transparent!important}
+body:has(.app) [data-slot=sheet-content] [class*="bg-purple-"],body:has(.app) [data-slot=sheet-content] [class*="bg-violet-"],body:has(.app) [data-slot=sheet-content] [class*="bg-slate-"],body:has(.app) [data-slot=sheet-content] [class*="bg-zinc-"],body:has(.app) [data-slot=sheet-content] [class*="bg-neutral-"],body:has(.app) [data-slot=sheet-content] [class*="bg-stone-"],body:has(.app) [data-slot=sheet-content] [class*="bg-muted"],body:has(.app) [data-slot=sheet-content] [class*="bg-accent"]{background-color:var(--tile)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-orange-"],body:has(.app) [data-slot=sheet-content] [class*="text-yellow-"]{color:var(--warn)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-blue-"],body:has(.app) [data-slot=sheet-content] [class*="text-indigo-"]{color:var(--accent-ink)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-green-"],body:has(.app) [data-slot=sheet-content] [class*="text-emerald-"]{color:var(--ok)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-red-"]{color:var(--bad)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-slate-"],body:has(.app) [data-slot=sheet-content] [class*="text-zinc-"],body:has(.app) [data-slot=sheet-content] [class*="text-neutral-"],body:has(.app) [data-slot=sheet-content] [class*="text-muted"]{color:var(--muted)!important}
+body:has(.app) [data-slot=sheet-content] [class*="text-foreground"],body:has(.app) [data-slot=sheet-content] [class*="text-primary"]:not([data-slot=button]){color:var(--fg)}
+body:has(.app) [data-slot=sheet-content] [class*="border-t"],body:has(.app) [data-slot=sheet-content] [class*="border-b"]{border-color:var(--line)!important}

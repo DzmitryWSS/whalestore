@@ -1,0 +1,35 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.STATIC_ACCESSORY_PRICES = void 0;
+exports.STATIC_ACCESSORY_PRICES = {
+    'acc-case-iphone-18-pro-v': 1990,
+    'acc-glass-iphone-18-pro-v': 990,
+    'acc-case-iphone-18-pro-max-v': 1990,
+    'acc-glass-iphone-18-pro-max-v': 990,
+    'acc-case-iphone-18-v': 1990,
+    'acc-glass-iphone-18-v': 990,
+    'acc-case-iphone-17-pro-max-v': 1990,
+    'acc-glass-iphone-17-pro-max-v': 990,
+    'acc-case-iphone-17-pro-v': 1990,
+    'acc-glass-iphone-17-pro-v': 990,
+    'acc-case-iphone-17-v': 1990,
+    'acc-glass-iphone-17-v': 990,
+    'acc-case-iphone-air-v': 1990,
+    'acc-glass-iphone-air-v': 990,
+    'acc-case-iphone-16-pro-max-v': 1990,
+    'acc-glass-iphone-16-pro-max-v': 990,
+    'acc-case-iphone-16-plus-v': 1990,
+    'acc-glass-iphone-16-plus-v': 990,
+    'acc-case-iphone-15-pro-v': 1990,
+    'acc-glass-iphone-15-pro-v': 990,
+    'acc-case-iphone-15-v': 1990,
+    'acc-glass-iphone-15-v': 990,
+    'acc-case-samsung-galaxy-s25-v': 1490,
+    'acc-glass-samsung-galaxy-s25-v': 990,
+    'acc-apple-20w-v': 2490,
+    'acc-usbc-cable-v': 1290,
+    'acc-magsafe-v': 4490,
+    'acc-airtag-v': 3490,
+    'acc-samsung-25w-v': 1990,
+};
+//# sourceMappingURL=static-accessories.js.map

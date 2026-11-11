@@ -1,0 +1,6 @@
+node_modules
+.DS_Store
+# real secrets stay local; use .env.example
+.env
+.env.*
+!.env.example
