@@ -31,7 +31,7 @@ export class CrmController {
 
   // ----- заказы -----
   @Get('orders') @Section('orders', 'Заказы')
-  orders(@Query('status') status?: string) { return this.crm.orders(status); }
+  orders(@Query('status') status?: string, @Query('pay') pay?: string) { return this.crm.orders(status, pay); }
 
   @Get('orders/:id') @Section('orders', 'Заказы')
   order(@Param('id') id: string) { return this.crm.order(id); }

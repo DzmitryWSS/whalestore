@@ -6,7 +6,7 @@ import Footer from "@/components/shared/footer";
 import { Toaster } from "@/components/ui/sonner";
 import StickBtn from "@/components/shared/btns";
 import { OPENING_HOURS_SCHEMA } from "@/lib/site-hours";
-import { SITE_URL, withSeo } from "@/lib/seo";
+import { SITE_URL, withSeo, ldJson } from "@/lib/seo";
 import { SHOW_SEO_CODES } from "@/lib/seo-codes";
 
 const PopupInitializer = dynamic(() => import("./_components/PopupInitializer"));
@@ -35,28 +35,39 @@ export const metadata = { metadataBase: new URL(SITE_URL), ...withSeo(baseMeta, 
 export default function RootLayout({
     children,
 }) {
+    // the shop as a place on the map: same address, phone, hours and accounts as the header / footer / contacts page
     const jsonLd = {
         "@context": "https://schema.org",
-        "@type": "LocalBusiness",
-        "name": "Whale store",
-        "image": "https://whalestore.ru/og-image.png",
-        "@id": "https://whalestore.ru",
-        "url": "https://whalestore.ru",
+        "@type": "ElectronicsStore",
+        "@id": `${SITE_URL}/#store`,
+        "name": "Whale Store",
+        "alternateName": ["Вэйл Стор", "Whale store"],
+        "url": SITE_URL,
+        "logo": `${SITE_URL}/logo-4.png`,
+        "image": `${SITE_URL}/og-image.png`,
         "telephone": "+79675368903",
+        "email": "whalestorespb@yandex.ru",
         "openingHours": OPENING_HOURS_SCHEMA,
         "address": {
             "@type": "PostalAddress",
-            "streetAddress": "Бухарестская 94к1",
+            "streetAddress": "ул. Бухарестская, д. 94, корп. 1",
             "addressLocality": "Санкт-Петербург",
             "addressCountry": "RU"
-        }
+        },
+        "geo": { "@type": "GeoCoordinates", "latitude": 59.861169, "longitude": 30.391443 },
+        "hasMap": "https://yandex.ru/maps/2/saint-petersburg/?pt=30.391443,59.861169&z=17&l=map",
+        "sameAs": [
+            "https://t.me/whalestoreru",
+            "https://vk.com/whalestoreru",
+            "https://www.avito.ru/brands/i239533097"
+        ]
     };
 
     return (
         <div>
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+                dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }}
             />
             <div className="antialiased min-h-screen flex flex-col">
                 <Header />

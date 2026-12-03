@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import PickerClient from './PickerClient'
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 const baseMeta = {
     title: 'Подбор техники по бюджету | Whale store',
@@ -15,4 +15,5 @@ const page = () => (
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/picker')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('picker', baseMeta, '/picker')

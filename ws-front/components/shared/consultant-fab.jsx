@@ -28,7 +28,7 @@ const RULES = [
 
 const QR = ['Подобрать смартфон', 'Что есть по iPhone 18 Pro?', 'Как работает Халва 0-0-36?', 'Сколько дадут за мой телефон?', 'Доставка и самовывоз', 'Позвать менеджера']
 
-// every visitor message and every bot answer goes to the managers' Telegram group (ws-b saves them in the DB first)
+// every visitor message and every bot answer is saved by ws-b; the managers' Telegram group gets one post per chat, once the visitor leaves a contact
 const sessionId = () => {
     try {
         let id = sessionStorage.getItem('chat-session')
@@ -52,8 +52,11 @@ const visitorContext = () => {
         promoCode: usePromoStore.getState().applied?.code || undefined,
     }
 }
+// one request at a time: the transcript keeps the order of the messages
+let queue = Promise.resolve()
 const track = (role, text, extra = {}) => {
-    axiosClient.post('/lead/chat', { session: sessionId(), role, text, page: window.location.pathname + window.location.search, ...visitorContext(), ...extra }).catch(() => { })
+    const body = { session: sessionId(), role, text, page: window.location.pathname + window.location.search, ...visitorContext(), ...extra }
+    queue = queue.then(() => axiosClient.post('/lead/chat', body)).catch(() => { })
 }
 
 const norm = (s) => s.toLowerCase().replace(/ё/g, 'е')

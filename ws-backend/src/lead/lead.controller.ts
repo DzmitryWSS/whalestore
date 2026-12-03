@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Headers, HttpCode, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { AdminGuard } from 'src/auth/admin.guard';
 import { ChatMessageDto, CreateLeadDto, UpdateLeadStatusDto } from './dto/create-lead.dto';
 import { LeadService } from './lead.service';
@@ -18,6 +18,13 @@ export class LeadController {
     return this.leads.create(dto, ip);
   }
 
+  // публично: итоговая цена «Долями» (наценка зависит от категории товара, сами проценты сайту не отдаются)
+  @Post('dolyami-quote')
+  @HttpCode(200)
+  quoteDolyami(@Body('products') products: unknown, @Req() req: any) {
+    return this.leads.quoteDolyami(products, clientIp(req));
+  }
+
   // публично: сообщения чата-консультанта
   @Post('chat')
   @HttpCode(200)
@@ -35,6 +42,16 @@ export class LeadController {
     if (!expected || !safeEqual(secret, expected)) throw new UnauthorizedException();
     if (update?.callback_query) await this.leads.handleCallback(update.callback_query);
     return { ok: true };
+  }
+
+  // T-Bank acquiring notifications (payment status). Signed with the terminal password — see TbankService.verify.
+  // T-Bank wants the plain text "OK", otherwise it repeats the notification.
+  @Post('tbank-notify')
+  @HttpCode(200)
+  @Header('Content-Type', 'text/plain')
+  async tbankNotify(@Body() body: any) {
+    if (!(await this.leads.tbankNotify(body))) throw new ForbiddenException();
+    return 'OK';
   }
 
   @Get()

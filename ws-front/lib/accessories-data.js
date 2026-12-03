@@ -1,13 +1,11 @@
-// Accessories that are not in the API yet (cases, glasses, chargers…), ported from v2.html (ACC).
-// They are shaped like API products so cards, the cart and checkout work with them as-is.
+// Ready-made accessories (cases, glasses, chargers…) are not catalog products: they live in their own table (ws-b StaticAccessory)
+// and are edited in the admin «Аксессуары». The site loads them with lib/static-acc.js and passes the list into the helpers below.
 export const PHONES = [
   ['iphone-18-pro', 'iPhone 18 Pro'], ['iphone-18-pro-max', 'iPhone 18 Pro Max'], ['iphone-18', 'iPhone 18'],
   ['iphone-17-pro-max', 'iPhone 17 Pro Max'], ['iphone-17-pro', 'iPhone 17 Pro'], ['iphone-17', 'iPhone 17'], ['iphone-air', 'iPhone Air'],
-  ['iphone-16-pro-max', 'iPhone 16 Pro Max'], ['iphone-16-plus', 'iPhone 16 Plus'], ['iphone-15-pro', 'iPhone 15 Pro'],
-  ['iphone-15', 'iPhone 15'], ['samsung-galaxy-s25', 'Galaxy S25'],
+  ['iphone-16-pro-max', 'iPhone 16 Pro Max'], ['iphone-16-pro', 'iPhone 16 Pro'], ['iphone-16-plus', 'iPhone 16 Plus'], ['iphone-16', 'iPhone 16'],
+  ['iphone-15-pro-max', 'iPhone 15 Pro Max'], ['iphone-15-pro', 'iPhone 15 Pro'], ['iphone-15', 'iPhone 15'], ['samsung-galaxy-s25', 'Galaxy S25'],
 ]
-const IPH = PHONES.filter(x => /^iphone/.test(x[0])).map(x => x[0])
-const ALLPH = PHONES.map(x => x[0])
 
 export const ASUB = {
   case: 'Чехлы', glass: 'Защитные стёкла', charger: 'Зарядки', cable: 'Кабели',
@@ -18,44 +16,40 @@ export const ATYPE = {
   magsafe: 'Беспроводная зарядка', audio: 'Наушники', tracker: 'Трекер', stylus: 'Стилус',
 }
 
-const mk = (id, title, sub, price, fits, o = {}) => ({
-  id: `acc-${id}`,
-  slug: `acc-${id}`,
-  title,
-  brand: o.brand || 'Apple',
-  category: { id: 4, slug: 'aksessuary', name: 'Аксессуары' },
-  categoryId: 4,
-  isHit: o.label === 'Хит',
-  description: o.desc || '',
-  _static: true,
-  _sub: sub,
-  _fits: fits,
-  price,
-  variants: [{
-    id: `acc-${id}-v`,
+// A row of the ready-made accessories table (ws-b StaticAccessory, edited in the admin «Аксессуары»), shaped like an API product
+// so cards, the cart and checkout work with it as-is. slug = id of the card; the variant id in the cart is "<slug>-v" (the server prices the order by it).
+export const toAcc = (r) => {
+  const price = Number(r.price) || 0
+  const photos = Array.isArray(r.photos) ? r.photos : []
+  return {
+    id: r.slug,
+    slug: r.slug,
+    title: r.title,
+    brand: r.brand || 'Apple',
+    category: { id: 4, slug: 'aksessuary', name: 'Аксессуары' },
+    categoryId: 4,
+    isHit: !!r.isHit,
+    description: r.description || '',
+    _static: true,
+    _sub: r.sub,
+    _kind: r.kind || '',
+    _fits: Array.isArray(r.fits) ? r.fits : [],
     price,
-    isAvailable: true,
-    images: [],
-    simTypes: [],
-    memory: null,
-    color: { id: `acc-${id}-c`, name: o.color?.[0] || '', hex: o.color?.[1] || '#E6E9EE' },
-  }],
-})
+    variants: [{
+      id: `${r.slug}-v`,
+      price,
+      isAvailable: true,
+      images: photos.map((path) => ({ path })),
+      simTypes: [],
+      memory: null,
+      color: { id: `${r.slug}-c`, name: r.colorName || '', hex: r.colorHex || '#E6E9EE' },
+    }],
+  }
+}
+export const toAccList = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && r.slug && Number(r.price) > 0).map(toAcc)
 
-export const STATIC_ACC = []
-PHONES.forEach(([key, name]) => {
-  const sam = /samsung/.test(key)
-  STATIC_ACC.push(mk(`case-${key}`, (sam ? 'Чехол прозрачный для ' : 'Чехол Clear Case с MagSafe для ') + name, 'case', sam ? 1490 : 1990, [key], { brand: sam ? 'Samsung' : 'Apple', color: ['Прозрачный', '#E6EEF6'] }))
-  STATIC_ACC.push(mk(`glass-${key}`, 'Защитное стекло для ' + name, 'glass', 990, [key], { brand: 'Whale Store' }))
-})
-STATIC_ACC.push(mk('apple-20w', 'Apple 20W USB-C Power Adapter', 'charger', 2490, ALLPH, { label: 'Хит', color: ['Белый', '#F2F2F0'] }))
-STATIC_ACC.push(mk('usbc-cable', 'Кабель USB-C — USB-C, 1 м', 'cable', 1290, ALLPH, { color: ['Белый', '#F2F2F0'] }))
-STATIC_ACC.push(mk('magsafe', 'Зарядное устройство MagSafe, 1 м', 'magsafe', 4490, IPH, { color: ['Белый', '#F2F2F0'] }))
-STATIC_ACC.push(mk('airtag', 'AirTag', 'tracker', 3490, IPH, { color: ['Белый', '#F2F2F0'] }))
-STATIC_ACC.push(mk('samsung-25w', 'Samsung 25W Power Adapter', 'charger', 1990, ['samsung-galaxy-s25'], { brand: 'Samsung', color: ['Чёрный', '#2B2B2E'] }))
-
-// the product page of a static accessory (/product/acc-…): the same object the cards and the cart use
-export const staticAccessory = (slug) => STATIC_ACC.find((a) => a.slug === String(slug || '').split('?')[0]) || null
+// the product page of a ready-made accessory (/product/acc-…): the same object the cards and the cart use
+export const staticAccessory = (slug, list = []) => list.find((a) => a.slug === String(slug || '').split('?')[0]) || null
 
 // v2 phone key for a product title ("Apple iPhone 17 Pro Max 256GB" → iphone-17-pro-max)
 export const phoneKeyOf = (title = '') => {
@@ -102,19 +96,35 @@ export const fitsPhone = (a) => {
 
 // A ready-made (static) charger is not shown when the shop already sells a real charger of the same power: «20W USB-C Power Adapter»
 // next to «Адаптер питания Apple USB-C 20ВТ» was one product twice. The real product (its price is set in the admin) wins.
-export const staticWithout = (apiList = []) => {
+export const staticWithout = (apiList = [], statics = []) => {
   const watts = new Set(apiList.filter(a => subOf(a) === 'charger').map(a => wattOf(a.title)).filter(Boolean))
-  return STATIC_ACC.filter(a => !(a._sub === 'charger' && a.brand === 'Apple' && watts.has(wattOf(a.title))))
+  return statics.filter(a => !(a._sub === 'charger' && a.brand === 'Apple' && watts.has(wattOf(a.title))))
 }
 
 // what goes with the given phone: static ones for its model + real API accessories (universal or for this model) + audio
-export const accessoriesFor = (phone, apiList = []) => {
+// a Samsung charger / adapter is not offered with an iPhone
+export const isSamsungAdapter = (a) => subOf(a) === 'charger' && (/samsung|самсунг/i.test(a.title || '') || /samsung/i.test(typeof a.brand === 'object' ? a.brand?.name || '' : a.brand || ''))
+const priceOf = (a) => Number(a.variants?.[0]?.price ?? a.price) || Infinity
+
+// «С этим телефоном берут»: the first three places are always the base glass (not anti-spy), the cheapest HOCO and a charger block; the rest keeps its order
+export const bundleTop = (list = []) => {
+  const spy = (a) => /антишпион|privacy|spy|шпион/i.test(a.title || '')
+  const cheapest = (arr) => [...arr].sort((x, y) => priceOf(x) - priceOf(y))[0]
+  const glass = cheapest(list.filter(a => subOf(a) === 'glass' && !spy(a)))
+  const hoco = cheapest(list.filter(a => /hoco/i.test(`${a.title} ${typeof a.brand === 'object' ? a.brand?.name || '' : a.brand || ''}`)))
+  const charger = cheapest(list.filter(a => subOf(a) === 'charger' && a !== hoco && !isSamsungAdapter(a)))
+  const top = [glass, hoco, charger].filter(Boolean)
+  return [...top, ...list.filter(a => !top.includes(a))]
+}
+
+export const accessoriesFor = (phone, apiList = [], statics = []) => {
   const key = phoneKeyOf(phone?.title || '')
-  const pool = staticWithout(apiList)
+  const pool = staticWithout(apiList, statics)
   const stat = key ? pool.filter(a => a._fits.includes(key)) : pool.filter(a => ['charger', 'cable'].includes(a._sub))
   const model = modelOfTitle(phone?.title)
   const isPhone = !!key || phone?.categoryId === 1
-  const real = apiList.filter(a => { const m = modelOfTitle(a.title); return (!m || m === model) && (!isPhone || fitsPhone(a)) })
+  const apple = /iphone/i.test(phone?.title || '') || (!!key && key.startsWith('iphone'))
+  const real = apiList.filter(a => { const m = modelOfTitle(a.title); return (!m || m === model) && (!isPhone || fitsPhone(a)) && !(apple && isSamsungAdapter(a)) })
   const list = [...stat, ...real]
   return list.sort((a, b) => (ORDER[subOf(a)] ?? 9) - (ORDER[subOf(b)] ?? 9))
 }

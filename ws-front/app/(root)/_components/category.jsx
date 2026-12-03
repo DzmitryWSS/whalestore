@@ -8,9 +8,9 @@ import { NEXT_PUBLIC_URL } from '@/http/axios'
 // «Смарт-часы», «Б/У техника» and «Ноутбуки»: the category pictures of the old site (whalestore.ru), re-cut onto a transparent background
 // at 2x (public/images/cat) — they are served as they are, so the edges stay clean
 const LOCAL = {
-    'smart-chasy': { path: '/images/cat/smart-chasy.png', title: 'Смарт-часы', local: true },
-    bu: { path: '/images/cat/bu.png', title: 'Б/У техника', local: true },
-    noutbuki: { path: '/images/cat/noutbuki.png', title: 'Ноутбуки', local: true },
+    'smart-chasy': { path: '/images/cat/smart-chasy.webp', title: 'Смарт-часы', local: true },
+    bu: { path: '/images/cat/bu.webp', title: 'Б/У техника', local: true },
+    noutbuki: { path: '/images/cat/noutbuki.webp', title: 'Ноутбуки', local: true },
 }
 
 const Photo = ({ photo, dark, badge, hq }) => photo && (

@@ -2,7 +2,7 @@ import React from 'react'
 import { axiosClient } from '@/http/axios'
 import { expressWay } from '@/lib/delivery-express'
 import Main from './main'
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 export const revalidate = 60 // a price changed in the admin shows up within a minute
 
@@ -30,4 +30,5 @@ const page = async () => {
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/delivery')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('delivery', baseMeta, '/delivery')

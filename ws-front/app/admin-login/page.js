@@ -23,7 +23,7 @@ const Login = () => {
         try {
             setLoading(true)
             const { data } = await $axiosAdmin.post(`/auth/login-admin`, data1)
-            Cookies.set('a-token', data.access_token, { expires: 7 })
+            Cookies.set('a-token', data.access_token, { expires: 3650 })
             if (data?.access_token) {
                 router.push('/admin')
             }

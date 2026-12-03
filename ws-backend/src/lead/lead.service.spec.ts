@@ -1,18 +1,22 @@
 // Goes through the real LeadService.create() and the real MarketingService; only the database and Telegram are replaced.
 import { BadRequestException } from '@nestjs/common';
 import { LeadService } from './lead.service';
+import { TbankService } from './tbank.service';
+import { LeadTelegramService } from './lead-telegram.service';
 import { MarketingService } from 'src/marketing/marketing.service';
+import { toPublic } from 'src/settings/settings.keys';
 
 const VARIANTS = [
   // iPhone: price lives on the SIM rows
-  { id: 'v-iphone', productId: 1, price: 0, simTypes: [{ id: 'sim-esim', price: 102390 }, { id: 'sim-both', price: 0 }] },
-  { id: 'v-case', productId: 2, price: 1990, simTypes: [] },
+  { id: 'v-iphone', productId: 1, product: { categoryId: 1 }, price: 0, simTypes: [{ id: 'sim-esim', price: 102390 }, { id: 'sim-both', price: 0 }] },
+  { id: 'v-case', productId: 2, product: { categoryId: 4 }, price: 1990, simTypes: [] },
 ];
 
 function setup() {
   const state: any = { leads: [], promoUsed: 0 };
   const prisma: any = {
     productVariant: { findMany: jest.fn(async ({ where }: any) => VARIANTS.filter(v => where.id.in.includes(v.id))) },
+    staticAccessory: { findMany: jest.fn(async ({ where }: any) => [{ slug: 'acc-glass-iphone-17', price: 990 }].filter(a => where.slug.in.includes(a.slug))) },
     promo: {
       findUnique: jest.fn(async ({ where }: any) => where.code === 'SALE10' ? { code: 'SALE10', on: true, until: null, limit: 0, used: 0, minSum: 0, type: 'PCT', value: 10 } : null),
       update: jest.fn(async () => { state.promoUsed++; }),
@@ -25,8 +29,8 @@ function setup() {
   };
   const tg: any = { send: jest.fn(async () => ({ message_id: 1 })), buildText: () => '' };
   const settings: any = { get: jest.fn(async () => ({})), set: jest.fn() };
-  const svc = new LeadService(prisma, tg, settings, new MarketingService(prisma));
-  return { svc, prisma, state };
+  const svc = new LeadService(prisma, tg, settings, new MarketingService(prisma), new TbankService());
+  return { svc, prisma, state, settings };
 }
 
 const order = (o: any = {}) => ({
@@ -37,6 +41,13 @@ const order = (o: any = {}) => ({
 }) as any;
 
 describe('LeadService.create — order total check', () => {
+  it('prices a ready-made accessory from the StaticAccessory table, not from the request', async () => {
+    const { svc } = setup();
+    const acc = { count: 1, product: { id: 'acc-glass-iphone-17' }, selectedVariant: { id: 'acc-glass-iphone-17-v', price: 1 } };
+    await expect(svc.create(order({ payload: { products: [acc], payment: { method: 'cash' } }, totalSum: 990 }), 'ip-acc')).resolves.toMatchObject({ ok: true });
+    await expect(svc.create(order({ payload: { products: [acc], payment: { method: 'cash' } }, totalSum: 1 }), 'ip-acc2')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('accepts an honest cash order', async () => {
     const { svc, state } = setup();
     await expect(svc.create(order(), '1.1.1.1')).resolves.toMatchObject({ ok: true });
@@ -44,7 +55,51 @@ describe('LeadService.create — order total check', () => {
     expect(state.leads[0].payload.verifiedGoods).toBe(102390);
   });
 
-  it.each([['qr', 114680], ['card', 117750], ['halva', 117750], ['split', 117750], ['plait', 117750]])('%s: pays the marked-up price', async (method, total) => {
+  it('Долями: prices by the trusted category, the quote and the order agree', async () => {
+    const { svc, settings, state } = setup();
+    settings.get.mockResolvedValue({ round: 10, pay: [{ k: 'dolyami', m: 15 }], dolyamiCategoryMarkup: { 1: 10, 4: 0 } });
+    const payload: any = order().payload;
+    payload.products[0].product.categoryId = 4; // the request's category is ignored: the database one (1) is used
+    payload.products.push({ count: 2, product: { id: 'acc-glass-iphone-17' }, selectedVariant: { id: 'acc-glass-iphone-17-v' } });
+    const { total } = await svc.quoteDolyami(payload.products, 'ip');
+    expect(total).toBe(112630 + 1980); // phone +10 %, two static accessories (category 4) +0 %
+    payload.payment = { method: 'dolyami', goodsTotal: total };
+    await expect(svc.create(order({ payload, totalSum: total }), 'ip')).resolves.toMatchObject({ ok: true });
+    expect(state.leads[0].payload.verifiedGoods).toBe(total);
+    // the admin changed the markup after the buyer saw the price
+    settings.get.mockResolvedValue({ dolyamiCategoryMarkup: { 1: 5, 4: 0 } });
+    await expect(svc.create(order({ payload, totalSum: total }), 'ip2')).rejects.toThrow('Цены изменились');
+    expect(state.leads).toHaveLength(1);
+  });
+
+  it('Долями: a category without its own markup takes the general one', async () => {
+    const { svc, settings } = setup();
+    settings.get.mockResolvedValue({ round: 10, pay: [{ k: 'dolyami', m: 20 }], dolyamiCategoryMarkup: { 4: 0 } });
+    await expect(svc.quoteDolyami(order().payload.products, 'ip')).resolves.toEqual({ total: 122870 });
+  });
+
+  it('Долями: refuses a variant that went out of stock', async () => {
+    const { svc, prisma, state } = setup();
+    const payload: any = order().payload;
+    const { total } = await svc.quoteDolyami(payload.products, 'ip');
+    payload.payment = { method: 'dolyami', goodsTotal: total };
+    prisma.productVariant.findMany.mockResolvedValue([{ ...VARIANTS[0], isAvailable: false }]);
+    await expect(svc.create(order({ payload, totalSum: total }), 'ip')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.quoteDolyami(payload.products, 'ip')).rejects.toBeInstanceOf(BadRequestException);
+    expect(state.leads).toHaveLength(0);
+  });
+
+  it('Долями: category markups stay private, a switched-off method is refused', async () => {
+    const { svc, settings } = setup();
+    const cfg = { round: 10, pay: [{ k: 'dolyami', m: 15, on: false }], dolyamiCategoryMarkup: { 1: 10 } };
+    expect(toPublic('price', cfg)).toEqual({ round: 10, pay: [{ k: 'dolyami', m: 15, on: false }] });
+    settings.get.mockResolvedValue(cfg);
+    await expect(svc.quoteDolyami(order().payload.products, 'ip')).rejects.toThrow('недоступна');
+    const payload = { ...order().payload, payment: { method: 'dolyami' } };
+    await expect(svc.create(order({ payload, totalSum: 117750 }), 'ip')).rejects.toThrow('недоступна');
+  });
+
+  it.each([['qr', 114680], ['card', 117750], ['halva', 117750], ['split', 117750], ['dolyami', 117750]])('%s: pays the marked-up price', async (method, total) => {
     const { svc } = setup();
     const payload = { ...order().payload, payment: { method } };
     await expect(svc.create(order({ payload, totalSum: total }), 'ip')).resolves.toMatchObject({ ok: true });
@@ -104,15 +159,23 @@ describe('LeadService.create — order total check', () => {
 });
 
 describe('LeadService.chat — what the managers get about a visitor (there is no personal account)', () => {
-  const chatSetup = () => {
+  const chatSetup = (notify: any = {}) => {
     const { svc, prisma } = setup();
-    const replies: string[] = [];
-    (svc as any).tg.reply = jest.fn(async (text: string) => { replies.push(text); });
+    const real = new LeadTelegramService();
+    const sent: string[] = [];
+    const edits: { text: string; state: any }[] = [];
+    (svc as any).settings.get = jest.fn(async () => notify);
+    (svc as any).tg = {
+      buildText: real.buildText.bind(real), buildChatText: real.buildChatText.bind(real),
+      send: jest.fn(async (_id: string, text: string) => { sent.push(text); return { message_id: 5 }; }),
+      edit: jest.fn(async (_id: string, _m: number, text: string, _o: any, state: any) => { edits.push({ text, state }); }),
+    };
     const rows: any = { value: null };
-    prisma.lead.findUnique = jest.fn(async () => rows.value);
-    prisma.lead.create = jest.fn(async ({ data }: any) => { rows.value = { id: 'L1', tgMessageId: 5, ...data }; return rows.value; });
-    prisma.lead.update = jest.fn(async ({ data }: any) => { rows.value = { ...rows.value, ...data }; return rows.value; });
-    return { svc, prisma, replies };
+    const tick = () => new Promise((r) => setTimeout(r, 2)); // a real database is not instant: lets parallel requests race
+    prisma.lead.findUnique = jest.fn(async () => { await tick(); return rows.value; });
+    prisma.lead.create = jest.fn(async ({ data }: any) => { await tick(); rows.value = { id: 'L1', status: 'NEW', tgMessageId: null, ...data }; return rows.value; });
+    prisma.lead.update = jest.fn(async ({ data }: any) => { await tick(); rows.value = { ...rows.value, ...data }; return rows.value; });
+    return { svc, prisma, sent, edits, rows };
   };
   const msg = (o: any = {}) => ({ session: 's1', role: 'user', text: 'Хочу iPhone', page: '/product/apple-iphone-18-pro', ...o }) as any;
 
@@ -133,16 +196,67 @@ describe('LeadService.chat — what the managers get about a visitor (there is n
     await expect(svc.chat(msg({ contact: '+7 999 000 00 00', consent: true }), 'ip')).resolves.toEqual({ ok: true });
   });
 
-  it('when the visitor leaves a contact the thread gets the name, the contact, the page and the cart', async () => {
-    const { svc, prisma, replies } = chatSetup();
+  it('without a contact nothing goes to Telegram, but every message is kept in the lead', async () => {
+    const { svc, sent, edits, rows } = chatSetup();
     await svc.chat(msg(), 'ip');
-    await svc.chat(msg({ contact: '@ivan', name: 'Иван', consent: true, text: 'Оставил контакт', cart: [{ title: 'AirTag', price: 3490, count: 2 }] }), 'ip');
-    const out = replies.join('\n');
-    for (const part of ['Иван', '@ivan', '/product/apple-iphone-18-pro', 'AirTag', '× 2']) expect(out).toContain(part);
-    const saved = prisma.lead.update.mock.calls.at(-1)[0].data;
-    expect(saved.name).toBe('Иван');
-    expect(saved.consent).toBe(true);
-    expect(JSON.stringify(saved.rows)).toContain('@ivan');
-    expect(saved.phone).toBeUndefined(); // a Telegram nick is not a phone number
+    await svc.chat(msg({ role: 'bot', text: 'Ответ' }), 'ip');
+    await svc.chat(msg({ text: 'Позвать менеджера', escalate: true }), 'ip');
+    expect(sent).toHaveLength(0);
+    expect(edits).toHaveLength(0);
+    expect(rows.value.payload.messages.map((m: any) => m.text)).toEqual(['Хочу iPhone', 'Ответ', 'Позвать менеджера']);
+  });
+
+  it('a contact sends one post with the card and the transcript; later messages only edit it', async () => {
+    const { svc, prisma, sent, edits, rows } = chatSetup();
+    const contact = { contact: '@ivan', name: 'Иван', consent: true, text: 'Оставил контакт', cart: [{ title: 'AirTag', price: 3490, count: 2 }] };
+    await svc.chat(msg(), 'ip');
+    await svc.chat(msg(contact), 'ip');
+    expect(sent).toHaveLength(1);
+    for (const part of ['Иван', '@ivan', '/product/apple-iphone-18-pro', 'AirTag', '× 2', 'Переписка', '👤 Хочу iPhone']) expect(sent[0]).toContain(part);
+    expect(rows.value).toMatchObject({ name: 'Иван', consent: true, tgMessageId: 5 });
+    expect(rows.value.phone).toBeFalsy(); // a Telegram nick is not a phone number
+    expect(JSON.stringify(rows.value.rows)).toContain('@ivan');
+
+    rows.value = { ...rows.value, status: 'IN_WORK', takenBy: '@manager1' };
+    await svc.chat(msg({ text: 'Ещё вопрос' }), 'ip');
+    expect(sent).toHaveLength(1);
+    expect(edits).toHaveLength(1);
+    expect(edits[0].text).toContain('👤 Ещё вопрос');
+    expect(edits[0].state).toEqual({ status: 'IN_WORK', takenBy: '@manager1' }); // the «В работе» mark survives the edit
+    expect(prisma.lead.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('a post sent without a contact (before this change) is not edited silently: the contact sends a new one', async () => {
+    const { svc, sent, edits, rows } = chatSetup();
+    await svc.chat(msg(), 'ip');
+    rows.value = { ...rows.value, tgMessageId: 3 };
+    await svc.chat(msg({ contact: '@ivan', consent: true }), 'ip');
+    expect(sent).toHaveLength(1);
+    expect(edits).toHaveLength(0);
+  });
+
+  it('parallel messages of one chat do not overwrite each other', async () => {
+    const { svc, prisma, rows } = chatSetup();
+    await Promise.all(['1', '2', '3', '4'].map(text => svc.chat(msg({ text }), 'ip')));
+    expect(prisma.lead.create).toHaveBeenCalledTimes(1);
+    expect(rows.value.payload.messages.map((m: any) => m.text)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('the «Чат» switch in the admin turns the posts off', async () => {
+    const { svc, sent, rows } = chatSetup({ ev: { chat: false } });
+    await svc.chat(msg({ contact: '@ivan', consent: true }), 'ip');
+    await svc.chat(msg({ text: 'ещё' }), 'ip');
+    expect(sent).toHaveLength(0);
+    expect(rows.value.payload.messages).toHaveLength(2);
+  });
+
+  it('a long chat fits the Telegram limit and keeps the latest messages; visitor text is escaped', () => {
+    const tg = new LeadTelegramService();
+    const text = tg.buildChatText([{ k: 'Контакт', v: '@ivan' }], [...Array.from({ length: 200 }, (_, i) => ({ role: 'user', text: `<b>${i} ${'&'.repeat(80)}` })), { role: 'user', text: 'последнее' }]);
+    expect(text.length).toBeLessThanOrEqual(4000);
+    expect(text).toContain('последнее');
+    expect(text).toContain('начало переписки — в админке');
+    expect(text).not.toMatch(/<b>\d/);
+    expect(text.endsWith('</i>')).toBe(true);
   });
 });

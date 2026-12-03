@@ -1,4 +1,5 @@
 import { cheapestOffer, halvaMonthly } from './pricing.js'
+import { dolyamiCheckoutHref } from './dolyami-checkout.js'
 import { isBurgundy, pngOrWebp, heroPhoto } from './category-photo.js'
 
 // The product carousel on the first screen of the home page. Which products is set in the admin («Витрина и порядок»):
@@ -37,6 +38,7 @@ export const toSlide = (p) => {
     slug: p.slug,
     price: offer.price,
     monthly: halvaMonthly(offer.price),
+    dolyamiHref: dolyamiCheckoutHref(p, v, offer.sim), // «Купить долями онлайн сейчас» for the variant on the slide
     photo: photo.path,
     color: v.color?.name || '',
     href: `/product/${p.slug}?variant=${encodeURIComponent(v.id)}${sim ? `&sim=${encodeURIComponent(sim)}` : ''}`,

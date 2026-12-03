@@ -2,15 +2,14 @@
 import React from 'react'
 import Link from 'next/link'
 import ProductCardV2 from '@/components/shared/product-card-v2'
-import { STATIC_ACC } from '@/lib/accessories-data'
 
-// the four from v2.html: case + glass for the flagship, charger, MagSafe
+// the four from v2.html (by slug): case + glass for the flagship, charger, MagSafe
 const V2_IDS = ['acc-case-iphone-17-pro-max', 'acc-glass-iphone-17-pro-max', 'acc-apple-20w', 'acc-magsafe']
-const V2_SET = V2_IDS.map(id => STATIC_ACC.find(a => a.id === id)).filter(Boolean)
 
 // "Популярные аксессуары": v2 set + real products of the "Аксессуары" category (loaded in page.js)
-export default function AccessoriesBlock({ products = [] }) {
-    const list = [...V2_SET, ...products.slice(0, 4)]
+export default function AccessoriesBlock({ products = [], statics = [] }) {
+    const v2Set = V2_IDS.map(id => statics.find(a => a.id === id)).filter(Boolean) // ready-made ones from the admin «Аксессуары» (switched off = not shown)
+    const list = [...v2Set, ...products.slice(0, 4)]
 
     return (
         <section className="section">

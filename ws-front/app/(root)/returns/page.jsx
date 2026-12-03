@@ -1,6 +1,6 @@
 import React from 'react'
 import Link from 'next/link'
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 const baseMeta = {
     title: 'Возврат и обмен | Whale store',
@@ -67,4 +67,5 @@ const page = () => (
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/returns')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('returns', baseMeta, '/returns')

@@ -5,16 +5,19 @@
 
 export const ROUND_STEP = 10
 export const HALVA_MONTHS = 36
+export const DOLYAMI_PARTS = 4
+export const DOLYAMI = 'dolyami'
 
-/** @typedef {{ k: string, n: string, m: number, d?: string, on?: boolean }} PayMethod  k — key, n — label, m — markup in % over the cash price, d — description, on — shown to the buyer */
+/** @typedef {{ k: string, n: string, m: number, d?: string, on?: boolean, online?: 'always'|'option' }} PayMethod  k — key, n — label, m — markup in % over the cash price, d — description, on — shown to the buyer,
+ *  online — paid on the site through T-Bank acquiring: 'always' (only online), 'option' (the buyer may pay online now or on receipt) */
 /** @type {PayMethod[]} Defaults. The admin («Цены и оплата», setting `price`) overrides m / d / on and the rounding step. */
 export const PAY_METHODS = [
   { k: 'cash', n: 'Наличными', d: 'при получении или в магазине', m: 0, on: true },
-  { k: 'qr', n: 'QR-код (СБП)', d: 'перевод по QR через приложение банка', m: 12, on: true },
-  { k: 'card', n: 'Картой', d: 'банковской картой при получении или в магазине', m: 15, on: true },
+  { k: 'qr', n: 'QR-код (СБП)', d: 'перевод по QR через приложение банка', m: 12, on: true, online: 'option' },
+  { k: 'card', n: 'Картой', d: 'банковской картой онлайн, при получении или в магазине', m: 15, on: true, online: 'option' },
   { k: 'halva', n: 'Халвой 0-0-36', d: 'рассрочка на 36 месяцев, 0 ₽ взнос', m: 15, on: true }, // price in installments = card price
   { k: 'split', n: 'Яндекс Сплит', d: 'оплата частями · по цене оплаты картой', m: 15, on: true },
-  { k: 'plait', n: 'Плайт', d: 'оплата частями · по цене оплаты картой', m: 15, on: true },
+  { k: 'dolyami', n: 'Долями', d: '4 платежа раз в 2 недели, онлайн на сайте', m: 15, on: true, online: 'always' },
 ]
 
 /** Saved admin setting + defaults: every default method is present, saved m / d / on win, unknown keys are ignored. */
@@ -59,6 +62,25 @@ export const halvaMonthly = (cash) => {
   const total = payPrice(cash, 'halva')
   return total ? Math.ceil(total / HALVA_MONTHS) : 0
 }
+
+/** Долями: one of 4 payments (every 2 weeks) of the Долями price, rounded up to a whole ruble */
+export const dolyamiPart = (cash) => {
+  const total = payPrice(cash, 'dolyami')
+  return total ? Math.ceil(total / DOLYAMI_PARTS) : 0
+}
+
+/** Долями from the server's total (POST /lead/dolyami-quote, the markup depends on the category): «29 000 ₽ × 4» */
+export const dolyamiTile = (total) => `${formatRub(Math.ceil(num(total) / DOLYAMI_PARTS))} × ${DOLYAMI_PARTS}`
+
+/** what a payment tile shows: installments as «6 450 ₽ × 36» / «58 048 ₽ × 4», the rest — the full price */
+export const payTilePrice = (cash, key) => {
+  if (key === 'halva') return `${formatRub(halvaMonthly(cash))} × ${HALVA_MONTHS}`
+  if (key === 'dolyami') return `${formatRub(dolyamiPart(cash))} × ${DOLYAMI_PARTS}`
+  return formatRub(payPrice(cash, key))
+}
+
+/** where the method is paid: shown under the method in the checkout */
+export const payWhere = (m) => (m?.online === 'always' ? 'онлайн на сайте' : m?.online === 'option' ? 'онлайн или при получении' : '')
 
 /** "12 345 ₽" */
 export const formatRub = (n) => `${Math.round(Number(n) || 0).toLocaleString('ru-RU')} ₽`

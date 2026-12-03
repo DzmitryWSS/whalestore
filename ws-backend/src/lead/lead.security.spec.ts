@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { LeadService } from './lead.service';
+import { TbankService } from './tbank.service';
 import { MarketingService } from 'src/marketing/marketing.service';
 
 const VARIANT = { id: 'v1', productId: 1, price: 100000, simTypes: [] };
@@ -17,7 +18,7 @@ function setup(settings: Record<string, any> = {}) {
   };
   const tg: any = { send: jest.fn(async () => ({ message_id: 1 })), buildText: () => '', answer: jest.fn(async (_id: string, text: string) => { calls.answered.push(text); }), markTaken: jest.fn(async () => { calls.markTaken++; }) };
   const store: any = { notify: {}, ...settings };
-  const svc = new LeadService(prisma, tg, { get: jest.fn(async (k: string) => store[k] ?? null), set: jest.fn() } as any, new MarketingService(prisma));
+  const svc = new LeadService(prisma, tg, { get: jest.fn(async (k: string) => store[k] ?? null), set: jest.fn() } as any, new MarketingService(prisma), new TbankService());
   return { svc, prisma, calls };
 }
 

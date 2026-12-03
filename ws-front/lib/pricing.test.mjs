@@ -47,12 +47,3 @@ test('cheapestOffer: in stock first, then on order, null without a price', () =>
 test('formatRub', () => {
   assert.match(formatRub(11200), /^11\s200 ₽$/)
 })
-
-test('server price table of static accessories matches lib/accessories-data.js', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { STATIC_ACC } = await import('./accessories-data.js')
-  const ts = readFileSync(new URL('../../ws-b/src/lead/static-accessories.ts', import.meta.url), 'utf8')
-  const server = Object.fromEntries([...ts.matchAll(/'(acc-[^']+)':\s*(\d+),/g)].map(m => [m[1], Number(m[2])]))
-  const site = Object.fromEntries(STATIC_ACC.map(a => [a.variants[0].id, a.variants[0].price]))
-  assert.deepEqual(server, site)
-})

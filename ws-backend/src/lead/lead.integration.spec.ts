@@ -16,6 +16,7 @@ import { SettingsService } from 'src/settings/settings.service';
 import { LeadController } from './lead.controller';
 import { LeadService } from './lead.service';
 import { LeadTelegramService } from './lead-telegram.service';
+import { TbankService } from './tbank.service';
 
 const DB = process.env.INTEGRATION_DB_URL || '';
 const d = DB && /test/i.test(new URL(DB).pathname) ? describe : describe.skip;
@@ -57,7 +58,7 @@ d('POST /api/lead — full server path on a real database', () => {
 
     const mod = await Test.createTestingModule({
       controllers: [LeadController, PromoController],
-      providers: [PrismaService, SettingsService, MarketingService, LeadService, LeadTelegramService, CrmService],
+      providers: [PrismaService, SettingsService, MarketingService, LeadService, LeadTelegramService, TbankService, CrmService],
     })
       .overrideGuard(AdminGuard).useValue({ canActivate: () => true })
       .overrideGuard(StaffGuard).useValue({ canActivate: () => true })

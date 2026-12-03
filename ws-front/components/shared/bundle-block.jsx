@@ -4,8 +4,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useProductStore } from '@/components/store/use-product'
-import { accessoriesFor, ATYPE, subOf } from '@/lib/accessories-data'
+import { accessoriesFor, bundleTop, ATYPE, subOf } from '@/lib/accessories-data'
+import { reachMetrikaGoal } from '@/components/helpers/metrika'
 import useApiAccessories from '@/lib/use-api-accessories'
+import useStaticAcc from '@/lib/use-static-acc'
 import { AccThumb } from './acc-art'
 import { linePrice, rub, plural } from '@/lib/cart-utils'
 import { addAccessory } from '@/lib/cart-actions'
@@ -14,15 +16,16 @@ import { addAccessory } from '@/lib/cart-actions'
 export default function BundleBlock({ product, phonePrice, phoneInCart, addPhone }) {
   const router = useRouter()
   const api = useApiAccessories()
+  const statics = useStaticAcc()
   const lines = useProductStore(s => s.selectedProducts)
-  const list = useMemo(() => accessoriesFor(product, api).slice(0, 6), [product, api])
+  const list = useMemo(() => bundleTop(accessoriesFor(product, api, statics)).slice(0, 6), [product, api, statics])
   const inCart = (a) => lines.some(l => l.product?.id === a.id)
   const [checked, setChecked] = useState({})
 
-  // case + glass are pre-selected, like in v2
+  // the first three (base glass, cheapest HOCO, charger block) are pre-selected
   useEffect(() => {
     const init = {}
-    list.forEach(a => { if (['case', 'glass'].includes(subOf(a))) init[a.id] = true })
+    list.slice(0, 3).forEach(a => { init[a.id] = true })
     setChecked(init)
   }, [list])
 
@@ -36,6 +39,7 @@ export default function BundleBlock({ product, phonePrice, phoneInCart, addPhone
   const submit = () => {
     if (!phoneInCart && !addPhone()) return
     sel.forEach(a => addAccessory(a))
+    if (sel.length) reachMetrikaGoal('bundle_buy', { count: sel.length, total })
     const n = sel.length + (phoneInCart ? 0 : 1)
     toast.success(sel.length ? `Комплект добавлен: ${n} ${plural(n, ['товар', 'товара', 'товаров'])}` : 'Товар добавлен в корзину', { action: { label: 'Корзина', onClick: () => router.push('/cart') } })
   }

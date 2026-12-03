@@ -46,3 +46,12 @@ test('static accessories and products that could not be loaded are left alone', 
   const r = applyFresh([acc, line(100000)], {}) // nothing loaded
   assert.equal(r.lines[0], acc); assert.equal(r.changes.length, 0); assert.equal(r.problems.length, 0)
 })
+
+test('a ready-made accessory is re-priced from the admin list; one switched off there is «gone»', () => {
+  const acc = { product: { id: 'acc-1', slug: 'acc-1', _static: true, title: 'Glass' }, count: 1, selectedVariant: { id: 'acc-1-v', price: 990 } }
+  const up = applyFresh([acc], { 'acc-1': { variants: [{ id: 'acc-1-v', price: 1190, isAvailable: true, simTypes: [] }] } })
+  assert.deepEqual(up.changes, [{ title: 'Glass', from: 990, to: 1190 }])
+  assert.equal(up.lines[0].selectedVariant.price, 1190)
+  const gone = applyFresh([acc], { 'acc-1': { variants: [] } })
+  assert.deepEqual(gone.problems, [{ title: 'Glass', reason: 'gone' }])
+})

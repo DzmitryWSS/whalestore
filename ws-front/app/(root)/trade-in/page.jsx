@@ -1,5 +1,5 @@
 import TradeInPage from "./_components/TradeInPage"
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 const baseMeta = {
     title: 'Трейд ин в Санкт-Петербурге | Whale store',
@@ -10,4 +10,5 @@ const page = () => <TradeInPage />
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/trade-in')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('tradein', baseMeta, '/trade-in')

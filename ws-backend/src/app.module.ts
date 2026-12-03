@@ -31,6 +31,7 @@ import { SettingsModule } from './settings/settings.module';
 import { MarketingModule } from './marketing/marketing.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { UsedModule } from './used/used.module';
+import { StaticAccessoryModule } from './static-accessory/static-accessory.module';
 import { CrmModule } from './crm/crm.module';
 import { PricingModule } from './pricing/pricing.module';
 import { ExportsModule } from './exports/exports.module';
@@ -87,6 +88,7 @@ import { SiteCacheModule } from './cache/cache.module';
     MarketingModule,
     FeedbackModule,
     UsedModule,
+    StaticAccessoryModule,
     CrmModule,
     PricingModule,
     ExportsModule,

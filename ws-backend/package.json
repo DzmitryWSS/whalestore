@@ -20,7 +20,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "test:integration": "jest --runInBand --testPathPattern integration",
     "seed:admin": "node prisma/seed-admin.js",
-    "seed:sections": "node prisma/seed-sections.js"
+    "seed:sections": "node prisma/seed-sections.js",
+    "seed:acc": "node prisma/seed-static-accessories.js"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",

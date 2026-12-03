@@ -2,7 +2,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pickInitial } from './product-select.js'
-import { staticAccessory, STATIC_ACC } from './accessories-data.js'
+import { staticAccessory, toAccList } from './accessories-data.js'
+
+// ready-made accessories come from the API (table StaticAccessory); a small fixture of the same rows
+const row = (slug, title, sub, price, fits, o = {}) => ({ slug, title, sub, price, fits, brand: 'Apple', colorName: 'Белый', colorHex: '#F2F2F0', ...o })
+const STATIC_ACC = toAccList([
+  ...['iphone-17-pro-max', 'iphone-17'].flatMap(k => [row(`acc-case-${k}`, 'Чехол', 'case', 1990, [k]), row(`acc-glass-${k}`, 'Защитное стекло', 'glass', 990, [k])]),
+  row('acc-apple-20w', 'Apple 20W USB-C Power Adapter', 'charger', 2490, ['iphone-17']),
+  row('acc-usbc-cable', 'Кабель USB-C', 'cable', 1290, ['iphone-17']),
+  row('acc-magsafe', 'MagSafe', 'magsafe', 4490, ['iphone-17']),
+  row('acc-airtag', 'AirTag', 'tracker', 3490, ['iphone-17']),
+])
 
 const color = (id, name) => ({ id, name })
 const img = (p) => [{ path: p }]
@@ -44,15 +54,15 @@ test('no variants at all', () => {
 })
 
 test('a static accessory has its own product page data', () => {
-  assert.ok(STATIC_ACC.length > 20)
+  assert.ok(STATIC_ACC.length > 5)
   for (const a of STATIC_ACC) {
-    assert.equal(staticAccessory(a.slug), a)
-    assert.equal(staticAccessory(a.slug + '?variant=1'), a)
+    assert.equal(staticAccessory(a.slug, STATIC_ACC), a)
+    assert.equal(staticAccessory(a.slug + '?variant=1', STATIC_ACC), a)
     const i = pickInitial(a)
     assert.ok(i.memory && i.color, a.slug)           // variant and colour exist: «В корзину» works on the page
   }
-  assert.equal(staticAccessory('iphone-17-pro-max'), null)
-  assert.equal(staticAccessory(undefined), null)
+  assert.equal(staticAccessory('iphone-17-pro-max', STATIC_ACC), null)
+  assert.equal(staticAccessory(undefined, STATIC_ACC), null)
 })
 
 test('#44: a phone is offered 20 W and MagSafe, not 67/140 W laptop adapters or the Apple Pencil; a laptop keeps its adapters', async () => {
@@ -63,20 +73,20 @@ test('#44: a phone is offered 20 W and MagSafe, not 67/140 W laptop adapters or 
     { id: 5, title: 'Беспроводная метка Apple AirTag (4pack)' },
   ]
   assert.equal(wattOf('Apple 140W USB-C'), 140); assert.equal(wattOf('Адаптер 20ВТ'), 20); assert.equal(wattOf('Кабель'), null)
-  const ids = accessoriesFor({ title: 'Apple iPhone 17 Pro Max 256GB', categoryId: 1 }, api).map(a => a.id)
+  const ids = accessoriesFor({ title: 'Apple iPhone 17 Pro Max 256GB', categoryId: 1 }, api, STATIC_ACC).map(a => a.id)
   assert.ok(!ids.includes(1) && !ids.includes(2) && !ids.includes(4))
   assert.ok(ids.includes(3) && ids.includes(5))
-  const mac = accessoriesFor({ title: 'Apple MacBook Pro 14', categoryId: 3 }, api).map(a => a.id)
+  const mac = accessoriesFor({ title: 'Apple MacBook Pro 14', categoryId: 3 }, api, STATIC_ACC).map(a => a.id)
   assert.ok(mac.includes(1) && mac.includes(2))
 })
 
 test('#16: the ready-made 20 W adapter is not shown next to the real 20 W adapter; other static items stay', async () => {
-  const { staticWithout, STATIC_ACC } = await import('./accessories-data.js')
+  const { staticWithout } = await import('./accessories-data.js')
   const real = [{ id: 102, title: 'Адаптер питания Apple USB-C 20ВТ' }]
-  assert.ok(!staticWithout(real).some(a => a.slug === 'acc-apple-20w'))
-  assert.equal(staticWithout(real).length, STATIC_ACC.length - 1)
-  assert.equal(staticWithout([]).length, STATIC_ACC.length)                       // no real one → the ready-made one is kept
-  assert.equal(staticWithout([{ title: 'Apple 140W USB-C Power Adapter' }]).length, STATIC_ACC.length)
+  assert.ok(!staticWithout(real, STATIC_ACC).some(a => a.slug === 'acc-apple-20w'))
+  assert.equal(staticWithout(real, STATIC_ACC).length, STATIC_ACC.length - 1)
+  assert.equal(staticWithout([], STATIC_ACC).length, STATIC_ACC.length)                       // no real one → the ready-made one is kept
+  assert.equal(staticWithout([{ title: 'Apple 140W USB-C Power Adapter' }], STATIC_ACC).length, STATIC_ACC.length)
 })
 
 test('a link / card that names a variant opens the page with exactly that colour, memory and SIM row (any category); an unknown id falls back to the cheapest', () => {

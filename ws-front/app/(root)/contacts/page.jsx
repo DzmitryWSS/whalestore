@@ -2,7 +2,7 @@ import Link from 'next/link'
 import MapBlock from '../_components/map-block'
 import { HOURS_INLINE } from '@/lib/site-hours'
 import { MAX_URL } from '@/lib/site-links'
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 const baseMeta = {
     title: 'Контакты магазина Whale store в Санкт-Петербурге',
@@ -66,4 +66,5 @@ const page = () => (
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/contacts')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('contacts', baseMeta, '/contacts')

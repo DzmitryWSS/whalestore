@@ -14,7 +14,7 @@ export class BlogController {
   @Post()
   @UseInterceptors(FileFieldsInterceptor([{ name: 'image', maxCount: 1 }], { limits: ONE_FILE }))
   create(@Body() createBlogDto: CreateBlogDto, @UploadedFiles() files) {
-    return this.blogService.create(createBlogDto, files ? files?.image[0] : null);
+    return this.blogService.create(createBlogDto, files?.image?.[0] ?? null);
   }
 
   @Get("cat/:catId")

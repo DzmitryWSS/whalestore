@@ -25,7 +25,7 @@ export const applyFresh = (lines, freshBySlug) => {
   const problems = []
   const out = lines.map((l) => {
     const p = l?.product
-    if (!p || p._static) return l // static accessories are priced by the site itself
+    if (!p) return l
     const fresh = freshBySlug[slugOf(p)]
     if (!fresh) return l
     const v = (fresh.variants || []).find((x) => x.id === l.selectedVariant?.id)
@@ -46,8 +46,19 @@ export const applyFresh = (lines, freshBySlug) => {
 /** loads every distinct product of the cart once and re-prices the lines; network errors keep the old prices */
 export async function refreshCartLines(lines) {
   const { axiosClient } = await import('@/http/axios')
-  const slugs = [...new Set(lines.filter((l) => l?.product && !l.product._static).map((l) => slugOf(l.product)).filter(Boolean))]
+  const all = [...new Set(lines.filter((l) => l?.product).map((l) => slugOf(l.product)).filter(Boolean))]
+  const isAcc = (l) => !!l?.product?._static
+  const accSlugs = new Set(lines.filter(isAcc).map((l) => slugOf(l.product)))
+  const slugs = all.filter((s) => !accSlugs.has(s))
   const fresh = {}
   await Promise.all(slugs.map((s) => axiosClient.get(`/product/slug/${encodeURIComponent(s)}`).then((r) => { if (r.data?.variants) fresh[s] = r.data }).catch(() => { })))
-  return { ...applyFresh(lines, fresh), failed: slugs.filter((s) => !fresh[s]) }
+  // ready-made accessories (admin «Аксессуары»): prices come from one list; one that is switched off / deleted is «gone»
+  let accFailed = []
+  if (accSlugs.size) {
+    const { getStaticAcc } = await import('./static-acc')
+    const list = await getStaticAcc()
+    if (list.length) accSlugs.forEach((s) => { fresh[s] = list.find((a) => a.slug === s) || { variants: [] } })
+    else accFailed = [...accSlugs] // the list did not load: keep the old prices
+  }
+  return { ...applyFresh(lines, fresh), failed: [...slugs.filter((s) => !fresh[s]), ...accFailed] }
 }

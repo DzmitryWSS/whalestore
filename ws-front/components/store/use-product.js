@@ -343,7 +343,10 @@ export const useProductStore = create((set, get) => {
     },
 
     decLine: (index) => {
-      const lines = get().selectedProducts.map((l, i) => (i === index && l.count > 1 ? { ...l, count: l.count - 1 } : l))
+      // count 1 bo'lsa minus bosilganda qator savatdan o'chiriladi
+      const lines = get().selectedProducts
+        .map((l, i) => (i === index ? { ...l, count: l.count - 1 } : l))
+        .filter(l => l.count > 0)
       set({ selectedProducts: lines, totalCount: calculateTotalCount(lines), totalSum: calculateTotalSum(lines) })
       if (typeof window !== 'undefined') localStorage.setItem('selectedProducts', JSON.stringify(lines))
     },

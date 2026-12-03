@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import ProductSeo from "@/components/admin/product-seo"
 import {
     Popover,
     PopoverContent,
@@ -40,6 +41,7 @@ export function EditProduct({ edit, setEdit, productId, onProductUpdated, getDat
     const [variants, setVariants] = useState([])
     const [simTypes, setSimTypes] = useState([])
     const [productFormat, setProductFormat] = useState("variable")
+    const [productSlug, setProductSlug] = useState("") // the product's address: its «SEO» block is keyed by it
   const [activeVar, setActiveVar] = useState(0)
 
     const [formData, setFormData] = useState({
@@ -82,6 +84,7 @@ export function EditProduct({ edit, setEdit, productId, onProductUpdated, getDat
         try {
             const { data } = await $axiosAdmin.get(`/product/${productId}`)
             console.log('Fetched product:', data)
+            setProductSlug(data.slug || "")
 
             setFormData({
                 title: data.title || "",
@@ -1200,6 +1203,9 @@ export function EditProduct({ edit, setEdit, productId, onProductUpdated, getDat
                             />
                         </CardContent>
                     </Card>
+
+                    {/* SEO: own title / description in search results, «скрыть из поиска» */}
+                    <ProductSeo slug={productSlug} title={formData.title} />
 
                     {/* Дополнительные настройки */}
                     <Card>

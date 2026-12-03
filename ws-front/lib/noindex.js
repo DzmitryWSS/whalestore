@@ -17,6 +17,39 @@ export const isNoindexHost = (host, env = process.env) => {
   return list.map((h) => h.trim().toLowerCase()).filter(Boolean).includes(String(host || '').toLowerCase())
 }
 
-export const ROBOTS_OPEN = 'User-agent: *\nDisallow: /*?\n\nSitemap: https://whalestore.ru/sitemap.xml\n'
+// The real shop. Addresses with parameters (filters, ?variant=, utm…) stay closed — each page has a canonical without them —
+// but product photos are served through /_next/image?… and /api/cutout?…, so those are opened for image search.
+// Clean-param tells Yandex to treat ad / analytics parameters as the same page.
+export const ROBOTS_OPEN = [
+  'User-agent: *',
+  'Disallow: /*?',
+  'Disallow: /cart',
+  'Disallow: /checkout',
+  'Disallow: /favorites',
+  'Disallow: /compare',
+  'Disallow: /thank-you',
+  'Disallow: /admin',
+  'Disallow: /api/',
+  'Allow: /_next/image?',
+  'Allow: /api/cutout?',
+  'Allow: /api/image-optimize?',
+  '',
+  'User-agent: Yandex',
+  'Disallow: /*?',
+  'Disallow: /cart',
+  'Disallow: /checkout',
+  'Disallow: /favorites',
+  'Disallow: /compare',
+  'Disallow: /thank-you',
+  'Disallow: /admin',
+  'Disallow: /api/',
+  'Allow: /_next/image?',
+  'Allow: /api/cutout?',
+  'Allow: /api/image-optimize?',
+  'Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&_openstat&from&_ym_debug',
+  '',
+  'Sitemap: https://whalestore.ru/sitemap.xml',
+  '',
+].join('\n')
 export const ROBOTS_CLOSED = 'User-agent: *\nDisallow: /\n'
 export const NOINDEX_HEADER = 'noindex, nofollow'

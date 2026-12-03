@@ -9,6 +9,7 @@ import { toastSaved, toastRemoved } from '@/lib/toast-saved'
 import { toast } from 'sonner'
 import { useUpsellStore } from '../store/use-upsell'
 import { isPhoneProduct } from '@/lib/cart-actions'
+import { subOf } from '@/lib/accessories-data'
 import AccArt from './acc-art'
 import { NEXT_PUBLIC_URL } from "@/http/axios"
 import { formatColorName } from '@/lib/utils'
@@ -16,6 +17,8 @@ import { useCompareStore, MAX_COMPARE, compareKey } from '../store/use-compare'
 import { useSpecialOrder } from '../store/use-special-order'
 import useSiteSetting, { SO_DEFAULT } from '@/lib/use-site-setting'
 import { halvaMonthly } from '@/lib/pricing'
+import DolyamiBuyLink from './dolyami-buy-link'
+import { dolyamiCheckoutHref } from '@/lib/dolyami-checkout'
 import usePayConfig from '@/lib/use-pay-config'
 import { formatMemory, formatDiagonal, memoryGb } from '@/lib/format-spec'
 import { cleanTitle } from '@/lib/titles'
@@ -134,6 +137,9 @@ export default function ProductCardV2({ product }) {
         }
         return p || Number(product.price) || 0
     }, [activeVariant, product.price])
+
+    // the SIM row whose price the card shows (the cheapest priced one) — «Купить долями» opens exactly it
+    const buySim = (activeVariant?.simTypes || []).reduce((best, s) => Number(s.price) > 0 && (!best || Number(s.price) < Number(best.price)) ? s : best, null)
 
     const payCfg = usePayConfig()
     const monthlyPrice = useMemo(() => halvaMonthly(currentPrice), [currentPrice, payCfg]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -264,7 +270,9 @@ export default function ProductCardV2({ product }) {
     }, [rawTitle, brandName]);
 
     // Is phone category
-    const isPhone = product.categoryId === 1 || product.category?.id === 1 || /iphone|galaxy|pixel|xiaomi/i.test(product.title || '');
+    const isAcc = !!product._static || product.category?.slug === 'aksessuary' || product.categoryId === 4 || product.category?.id === 4
+    // a title with the word iPhone is not a phone when it is a case / glass / cable…
+    const isPhone = !isAcc && (product.categoryId === 1 || product.category?.id === 1 || /iphone|galaxy|pixel|xiaomi/i.test(product.title || ''));
 
     return (
         <article className="card">
@@ -284,7 +292,7 @@ export default function ProductCardV2({ product }) {
                             overflow: 'hidden'
                         }}
                     >
-                        {product._static ? (
+                        {product._static && !activeImage ? (
                             <AccArt sub={product._sub} size={150} />
                         ) : activeImage ? (
                             <CustomImage
@@ -422,8 +430,11 @@ export default function ProductCardV2({ product }) {
                     <span>{formatRub(monthlyPrice)}/мес</span>
                     <span className="m">с Халвой</span>
                 </div>
+                <DolyamiBuyLink href={dolyamiCheckoutHref(product, activeVariant, buySim)} title={cleanTitle(product.title || product.name)} />
                     </>
                 )}
+
+                {isAcc && subOf(product) === 'glass' && <div className="glass-note">Наклеим бесплатно в магазине</div>}
 
                 {/* Trade-in link for phones */}
                 {isPhone && (

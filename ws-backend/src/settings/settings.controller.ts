@@ -3,9 +3,10 @@ import { AuditService } from 'src/staff/audit.service';
 import { canAccess, SECTION_TITLES } from 'src/staff/sections';
 import { StaffGuard } from 'src/staff/staff.guard';
 import { SETTING_KEYS, toPublic } from './settings.keys';
+import { validCategoryMarkup } from 'src/lead/order-check';
 import { SettingsService } from './settings.service';
 
-const SETTING_LABEL: Record<string, string> = { price: 'наценки и оплата', tradein: 'суммы трейд-ина', svc: 'услуги', content: 'тексты и контакты', home: 'витрина', delivery: 'доставка', faq: 'вопросы и ответы', bot: 'консультант', seo: 'SEO', legal: 'документы и реквизиты', repair: 'ремонт', so: 'под заказ', tg: 'прайсы из Telegram', notify: 'заявки в Telegram', exports: 'выгрузки', feeds: 'источники каталога' };
+const SETTING_LABEL: Record<string, string> = { price: 'наценки и оплата', tradein: 'суммы трейд-ина', svc: 'услуги', content: 'тексты и контакты', home: 'витрина', delivery: 'доставка', faq: 'вопросы и ответы', bot: 'консультант', seo: 'SEO', legal: 'документы и реквизиты', repair: 'ремонт', so: 'под заказ', acckinds: 'виды аксессуаров', accphones: 'телефоны для аксессуаров', pickup: 'блок про самовывоз', tg: 'прайсы из Telegram', notify: 'заявки в Telegram', exports: 'выгрузки', feeds: 'источники каталога' };
 
 @Controller('settings')
 export class SettingsController {
@@ -40,6 +41,10 @@ export class SettingsController {
     if (!def) throw new NotFoundException();
     if (!canAccess(req.admin.role, def.section)) throw new ForbiddenException('Нет доступа к этому разделу');
     if (body?.value === undefined || body.value === null || typeof body.value !== 'object') throw new BadRequestException('Ожидается { value: объект или массив }');
+    const cats = key === 'price' ? body.value.dolyamiCategoryMarkup : undefined;
+    if (cats !== undefined && (cats === null || typeof cats !== 'object' || Array.isArray(cats) || Object.entries(cats).some(([id, pct]) => !validCategoryMarkup(id, pct)))) {
+      throw new BadRequestException('Долями по категориям: наценка — число от 0 до 100 для каждой категории');
+    }
     const value = await this.settings.set(key, body.value, req.admin.username);
     await this.audit.log(req.admin.name || req.admin.username, SECTION_TITLES[def.section] || def.section, `Сохранил настройки: ${SETTING_LABEL[key] || key}`);
     return value;

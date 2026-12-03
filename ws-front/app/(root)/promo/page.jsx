@@ -1,7 +1,7 @@
 import { axiosClient } from '@/http/axios'
 import { promoCampaigns } from '@/lib/campaigns'
 import PromoClient from './PromoClient'
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 export const revalidate = 60 // a promotion added or ended in the admin shows up within a minute
 
@@ -23,4 +23,5 @@ const page = async () => <PromoClient campaigns={await loadCampaigns()} />
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/promo')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('promo', baseMeta, '/promo')

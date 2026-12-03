@@ -123,6 +123,31 @@ export class LeadTelegramService implements OnModuleInit {
     return row.length ? { inline_keyboard: [row] } : undefined;
   }
 
+  // переписка чата для поста: последние сообщения, которые помещаются в budget символов (текст уже экранирован, теги не рвутся)
+  transcript(messages: { role: string; text: string }[], budget: number) {
+    const out: string[] = [];
+    let left = budget;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      const raw = String(m.text);
+      const l = `${m.role === 'user' ? '👤' : '🤖'} ${esc(raw.length > 500 ? raw.slice(0, 500) + '…' : raw)}`;
+      if (l.length + 1 > left) { out.unshift('… начало переписки — в админке'); break; }
+      out.unshift(l);
+      left -= l.length + 1;
+    }
+    return out.join('\n');
+  }
+
+  // пост заявки из чата: карточка посетителя + переписка
+  buildChatText(rows: { k: string; v: string }[], messages: { role: string; text: string }[], extra: { id?: string } = {}) {
+    // первое сообщение есть в переписке, отдельной строкой его не повторяем
+    const base = this.buildText('CHAT', rows.filter(r => !['Сообщение', 'Ответ бота', 'Статус'].includes(r.k)), extra);
+    const log = this.transcript(messages, 3850 - base.length);
+    if (!log) return base;
+    const at = base.lastIndexOf('\n\n'); // переписка — перед подписью сайта
+    return `${base.slice(0, at)}\n\n💬 <b>Переписка</b>\n${log}${base.slice(at)}`;
+  }
+
   async send(id: string, text: string, opts: { token?: string; chat?: string; buttons?: boolean } = {}) {
     const bot = this.botFor(opts.token);
     const chat = opts.chat || this.chatId;
@@ -134,16 +159,24 @@ export class LeadTelegramService implements OnModuleInit {
     } as any);
   }
 
-  // продолжение диалога: ответом на первое сообщение заявки (в группе это ветка)
-  async reply(text: string, replyTo?: number | null, opts: { token?: string; chat?: string } = {}) {
+  // новое сообщение в чате: дописываем в тот же пост (правка не даёт уведомления).
+  // Клавиатуру передаём заново, иначе Telegram её уберёт.
+  async edit(id: string, messageId: number, text: string, opts: { token?: string; chat?: string; buttons?: boolean } = {}, state: { status?: string; takenBy?: string | null } = {}) {
     const bot = this.botFor(opts.token);
     const chat = opts.chat || this.chatId;
     if (!bot || !chat) throw new Error('Telegram is not configured');
-    return bot.sendMessage(chat, text.slice(0, 4000), {
+    const taken = state.status !== 'NEW' && state.takenBy;
+    return bot.editMessageText(text.slice(0, 4000), {
+      chat_id: chat,
+      message_id: messageId,
       parse_mode: 'HTML',
       disable_web_page_preview: true,
-      ...(replyTo ? { reply_to_message_id: replyTo, allow_sending_without_reply: true } : {}),
+      reply_markup: taken ? this.takenMarkup(state.takenBy!) : this.buttons(id, state.status, opts.buttons !== false),
     } as any);
+  }
+
+  private takenMarkup(who: string) {
+    return { inline_keyboard: [[{ text: `👤 В работе: ${who}`, callback_data: 'lead:noop' }]] };
   }
 
   // проверка: бот видит канал/чат с прайсом
@@ -156,7 +189,7 @@ export class LeadTelegramService implements OnModuleInit {
   async markTaken(messageId: number, chatId: number | string, who: string) {
     try {
       await this.bot.editMessageReplyMarkup(
-        { inline_keyboard: [[{ text: `👤 В работе: ${who}`, callback_data: 'lead:noop' }]] } as any,
+        this.takenMarkup(who) as any,
         { chat_id: chatId, message_id: messageId } as any,
       );
     } catch (e) {

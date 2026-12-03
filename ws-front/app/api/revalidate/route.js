@@ -7,7 +7,9 @@ import crypto from 'crypto'
 const PAGES = {
     catalog: [['/', 'page'], ['/catalog', 'page'], ['/catalog/[slug]', 'page'], ['/product/[slug]', 'page'], ['/accessories', 'page']],
     prices: [['/', 'page'], ['/catalog', 'page'], ['/catalog/[slug]', 'page'], ['/product/[slug]', 'page'], ['/accessories', 'page'], ['/trade-in', 'page'], ['/rassrochka-i-kredit', 'page']],
-    content: [['/', 'page'], ['/delivery', 'page'], ['/repair', 'page'], ['/contacts', 'page'], ['/faq', 'page'], ['/warranty', 'page'], ['/returns', 'page'], ['/offer', 'page'], ['/privacy', 'page'], ['/consent', 'page'], ['/promo', 'page'], ['/blog', 'page'], ['/reviews', 'page'], ['/trade-in', 'page']],
+    content: [['/', 'page'], ['/delivery', 'page'], ['/repair', 'page'], ['/contacts', 'page'], ['/faq', 'page'], ['/warranty', 'page'], ['/returns', 'page'], ['/offer', 'page'], ['/privacy', 'page'], ['/consent', 'page'], ['/promo', 'page'], ['/blog', 'page'], ['/blog/[slug]', 'page'], ['/reviews', 'page'], ['/trade-in', 'page'],
+        // titles / descriptions / category texts from the admin «SEO»
+        ['/catalog', 'page'], ['/catalog/[slug]', 'page'], ['/picker', 'page'], ['/rassrochka-i-kredit', 'page'], ['/product/[slug]', 'page']],
     banners: [['/', 'page'], ['/promo', 'page']],
 }
 

@@ -1,6 +1,6 @@
 import React from 'react'
 import Main from './main'
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 const baseMeta = {
     title: 'Гарантия и возврат | Whale store',
@@ -11,4 +11,5 @@ const page = () => <Main />
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/warranty')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('warranty', baseMeta, '/warranty')

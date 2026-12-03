@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useState } from "react"
-import { HALVA_MONTHS, markupPrice, mergePay } from "@/lib/pricing"
+import { DOLYAMI, HALVA_MONTHS, markupPrice, mergePay } from "@/lib/pricing"
 import { Card, Field, Hint, Loading, Row, Select, Toggle, api, errText, rub, save, useFetch, useSetting } from "@/components/admin/kit"
 
 const payPrice = markupPrice
@@ -26,6 +26,14 @@ export default function Price() {
   const r = Number(price.round) || 10
   const pay = mergePay(price.pay) // nothing saved yet (or a method missing) = the site's defaults, so the table is never empty
   const setPay = (i, patch) => update(p => { p.pay = mergePay(p.pay); Object.assign(p.pay[i], patch) })
+  const dolyami = pay.find(o => o.k === DOLYAMI)
+  // «Долями по категориям»: { categoryId: % }; empty field = the general Долями markup
+  const setCatMarkup = (id, v) => update(p => {
+    p.pay = mergePay(p.pay)
+    p.dolyamiCategoryMarkup = { ...(p.dolyamiCategoryMarkup || {}) }
+    if (v === null) delete p.dolyamiCategoryMarkup[id]
+    else p.dolyamiCategoryMarkup[id] = v
+  })
 
   const apply = () => {
     if (!valid || !window.confirm(`${prev}\n\nПрименить?`)) return
@@ -49,6 +57,31 @@ export default function Price() {
           ))}</tbody>
         </table></div>
         <Row><Field label="Округлять цены до" style={{ maxWidth: 220 }}><Select value={String(price.round)} onChange={(v) => update(p => { p.pay = mergePay(p.pay); p.round = Number(v) }, true)} options={[["1", "1 ₽"], ["10", "10 ₽"], ["100", "100 ₽"]]} /></Field></Row>
+      </Card>
+
+      <Card title="Долями по категориям">
+        <p className="muted">Пустое поле — общая наценка Долями ({dolyami.m}%). 0 — цена как за наличные. Покупатель видит только итоговую цену, проценты на сайт не уходят.</p>
+        <div className="tbl-w"><table>
+          <thead><tr><th>Категория</th><th className="num">Наценка, %</th><th className="num">Пример: товар за {rub(ex)}</th></tr></thead>
+          <tbody>{(cats || []).map(c => {
+            const own = price.dolyamiCategoryMarkup?.[c.id]
+            return (
+              <tr key={c.id}>
+                <td>{c.name}</td>
+                <td className="num"><input className="in pin" style={{ width: 92 }} type="number" min="0" max="100" step="any"
+                  aria-label={`Наценка Долями: ${c.name}`} placeholder={String(dolyami.m)} defaultValue={own ?? ""}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur() }}
+                  onBlur={(e) => {
+                    const el = e.currentTarget
+                    if (!el.validity.valid) { el.reportValidity(); return }
+                    const next = el.value === "" ? null : el.valueAsNumber
+                    if (next !== (own ?? null)) setCatMarkup(c.id, next)
+                  }} /></td>
+                <td className="num">{rub(payPrice(ex, own ?? dolyami.m, r))}</td>
+              </tr>
+            )
+          })}</tbody>
+        </table></div>
       </Card>
 
       <Card title="Изменить цены группой">

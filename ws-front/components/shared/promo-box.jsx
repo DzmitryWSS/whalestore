@@ -5,10 +5,14 @@ import { usePromoStore } from '@/components/store/use-promo'
 
 // «Промокод»: the field of the cart and of the checkout. `sum` is the goods sum the discount is counted from;
 // the server (POST /promo/check) decides whether the code is valid and how much it takes off.
-export default function PromoBox({ sum }) {
-    const applied = usePromoStore(s => s.applied)
-    const setApplied = usePromoStore(s => s.setApplied)
-    const clear = usePromoStore(s => s.clear)
+// `local` = { applied, setApplied }: the quick «Долями» order keeps its code to itself, the cart's code is not touched.
+export default function PromoBox({ sum, local }) {
+    const cartApplied = usePromoStore(s => s.applied)
+    const setCartApplied = usePromoStore(s => s.setApplied)
+    const clearCart = usePromoStore(s => s.clear)
+    const applied = local ? local.applied : cartApplied
+    const setApplied = local ? local.setApplied : setCartApplied
+    const clear = local ? () => local.setApplied(null) : clearCart
     const [code, setCode] = useState('')
     const [msg, setMsg] = useState('')
     const [busy, setBusy] = useState(false)

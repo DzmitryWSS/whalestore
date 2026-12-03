@@ -1,6 +1,6 @@
 import { axiosClient } from '@/http/axios'
 import RepairClient from './RepairClient'
-import { withSeo } from '@/lib/seo'
+import { pageMeta } from '@/lib/seo-server'
 
 export const revalidate = 60 // a price changed in the admin shows up within a minute
 
@@ -23,4 +23,5 @@ const page = async () => <RepairClient setting={await loadRepair()} />
 
 export default page
 
-export const metadata = withSeo(baseMeta, '/repair')
+// the admin «SEO» → «Страницы» wins over the template above
+export const generateMetadata = () => pageMeta('repair', baseMeta, '/repair')

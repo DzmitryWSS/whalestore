@@ -11,7 +11,10 @@ export const SETTING_KEYS: Record<string, { section: string; public: boolean }> 
   seo: { section: 'seo', public: true },
   legal: { section: 'docs', public: true },        // оферта, политика, согласие, реквизиты
   repair: { section: 'repair', public: true },
+  acckinds: { section: 'acc', public: true },      // виды внутри типа аксессуара: { kinds: [{ id, sub, name }] }
+  accphones: { section: 'acc', public: true },     // телефоны для подбора аксессуаров: { phones: [[ключ, название]] }
   so: { section: 'content', public: true },        // «привезти под заказ»: срок и предоплата
+  pickup: { section: 'content', public: true },    // блок «Как забрать в магазине» на странице товара
   tg: { section: 'tg', public: false },            // прайсы из Telegram (токен!)
   notify: { section: 'notify', public: false },    // Telegram-уведомления о заявках (токен!)
   exports: { section: 'exports', public: false },  // Авито / Яндекс Бизнес
@@ -22,5 +25,10 @@ export const SETTING_KEYS: Record<string, { section: string; public: boolean }> 
 // из публичного ответа убираем лишнее
 export const toPublic = (key: string, value: any) => {
   if (key === 'bot') return { greet: value?.greet || '' };
+  // наценки «Долями» по категориям — только для сервера (POST /lead/dolyami-quote), покупатель видит итоговую цену
+  if (key === 'price' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const { dolyamiCategoryMarkup, ...rest } = value;
+    return rest;
+  }
   return value;
 };

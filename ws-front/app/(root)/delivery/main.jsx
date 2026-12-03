@@ -23,7 +23,7 @@ const IC = {
     card: svg(<><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h4" /></>),
     qr: svg(<><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h2v2M20 14v2M14 20h2M18 18h2v2" /></>),
     split: svg(<><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17M3.5 12h17" /></>),
-    plait: svg(<><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M7 14h2M11 14h2M15 14h2M3 10h18" /></>),
+    dolyami: svg(<><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M7 14h2M11 14h2M15 14h2M3 10h18" /></>),
     halva: svg(<><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3" /></>),
 }
 
@@ -45,11 +45,11 @@ const payListFor = (cfg) => {
     const pct = (k) => payMethod(k).m
     return [
         ['cash', 'Наличными', 'Без доплаты'],
-        ['card', 'Картой', `При получении или в магазине · +${pct('card')}%`],
+        ['card', 'Картой', `Онлайн на сайте, при получении или в магазине · +${pct('card')}%`],
         ['qr', 'СБП / QR-код', `Перевод через приложение банка · +${pct('qr')}%`],
         ['halva', 'Халва 0-0-36', 'Рассрочка до 36 месяцев, 0 ₽ взнос'],
         ['split', 'Яндекс Сплит', `Оплата частями · по цене оплаты картой, +${pct('split')}%`],
-        ['plait', 'Плайт', `Оплата частями · по цене оплаты картой, +${pct('plait')}%`],
+        ['dolyami', 'Долями', '4 платежа раз в 2 недели, оформление онлайн · итоговая цена — на странице товара'],
     ].filter(x => on.has(x[0]))
 }
 
@@ -127,7 +127,7 @@ const Main = ({ express = null }) => {
                     <div className="dp-ex">
                         <span>Пример: товар за 10 000 ₽</span>
                         <span>
-                            наличными <b>10 000 ₽</b> · QR <b>{rub(payPrice(10000, 'qr'))}</b> · картой <b>{rub(payPrice(10000, 'card'))}</b> · Халва <b>{rub(halvaMonthly(10000))} × 36</b> (платёжи округлены вверх, цена — как картой, {rub(payPrice(10000, 'halva'))}) · Сплит <b>{rub(payPrice(10000, 'split'))}</b> · Плайт <b>{rub(payPrice(10000, 'plait'))}</b>
+                            наличными <b>10 000 ₽</b> · QR <b>{rub(payPrice(10000, 'qr'))}</b> · картой <b>{rub(payPrice(10000, 'card'))}</b> · Халва <b>{rub(halvaMonthly(10000))} × 36</b> (платёжи округлены вверх, цена — как картой, {rub(payPrice(10000, 'halva'))}) · Сплит <b>{rub(payPrice(10000, 'split'))}</b>
                         </span>
                     </div>
                 </section>

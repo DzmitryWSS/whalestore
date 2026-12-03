@@ -19,6 +19,8 @@ import { toastSaved, toastRemoved } from '@/lib/toast-saved'
 import { useSpecialOrder } from '../store/use-special-order'
 import useSiteSetting, { SO_DEFAULT } from '@/lib/use-site-setting'
 import { halvaMonthly } from '@/lib/pricing'
+import DolyamiBuyLink from './dolyami-buy-link'
+import { dolyamiCheckoutHref } from '@/lib/dolyami-checkout'
 import usePayConfig from '@/lib/use-pay-config'
 import { formatDiagonal, formatMemory } from '@/lib/format-spec'
 import { cleanTitle } from '@/lib/titles'
@@ -437,6 +439,7 @@ const ProductCart = ({ item }) => {
                         <span className="m">с Халвой</span>
                     </div>
                 )}
+                {minPrice > 0 && !soOn && <DolyamiBuyLink href={dolyamiCheckoutHref(item, cheapestVariant, cheapestSimtype)} title={fullTitle} />}
             </div>
         </article>
     )

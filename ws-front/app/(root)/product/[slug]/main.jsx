@@ -8,7 +8,9 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { toastSaved, toastRemoved } from '@/lib/toast-saved'
 import { formatColorName } from '@/lib/utils'
-import { cheapestOffer, formatRub, halvaMonthly, payPrice } from '@/lib/pricing'
+import { cheapestOffer, DOLYAMI, dolyamiTile, formatRub, halvaMonthly, payPrice, payTilePrice } from '@/lib/pricing'
+import { DOLYAMI_BUY_LABEL, dolyamiCheckoutHref } from '@/lib/dolyami-checkout'
+import useDolyamiQuote, { dolyamiQuoteLine } from '@/lib/use-dolyami-quote'
 import usePayConfig from '@/lib/use-pay-config'
 import { pickInitial } from '@/lib/product-select'
 import { sortedMemoryNames, formatMemory, formatDiagonal } from '@/lib/format-spec'
@@ -23,11 +25,13 @@ import ProductReviews, { RateLine, useProductFeedback } from '@/components/share
 import useSiteSetting, { SO_DEFAULT } from '@/lib/use-site-setting'
 import { isPhoneProduct } from '@/lib/cart-actions'
 import BundleBlock from '@/components/shared/bundle-block'
+import { PickupBox } from '@/components/shared/pickup-note'
 import SvcList from '@/components/shared/svc-list'
 import { useServicesStore } from '@/components/store/use-services'
 import { servicesFor } from '@/lib/cart-utils'
 import { cleanTitle } from '@/lib/titles'
 import { ecom, ecomProduct } from '@/components/helpers/metrika'
+import { catHref } from '@/lib/sections'
 
 // the variant record the page works with: the chosen memory variant plus the chosen SIM row and its final price
 const buildSelectedVariant = (variant, simType) => {
@@ -521,6 +525,14 @@ const Main = ({ data: item, initialVariantId, initialSimId }) => {
 
    // payment-method prices: one formula for the whole site (lib/pricing.js)
    const PAY = usePayConfig()
+   // «Долями»: the price is the server's (markup by category); the link opens a one-item checkout, the cart is not touched
+   const dolyamiHref = hasPrice ? dolyamiCheckoutHref(item, selectedMemory, selectedSimType) : null
+   const dolyami = useDolyamiQuote(
+      [dolyamiQuoteLine({ product: item, selectedVariant: selectedMemory, selectedSimtype: selectedSimType, count: 1 })],
+      hasPrice && !!selectedMemory?.id && PAY.some(m => m.k === DOLYAMI),
+      currentPrice
+   )
+   const tilePrice = (k) => (k === DOLYAMI ? (dolyami.total !== null ? dolyamiTile(dolyami.total) : dolyami.error ? 'уточняется' : 'считаем…') : payTilePrice(currentPrice, k))
    const rub = formatRub
    const monthly = halvaMonthly
 
@@ -550,6 +562,16 @@ const Main = ({ data: item, initialVariantId, initialSimId }) => {
          handleAddToCart()
       }
       router.push('/cart')
+   }
+
+   // a payment tile: put the device in the cart and open the checkout with this method chosen
+   const buyWith = (k) => {
+      if (k === DOLYAMI && dolyamiHref) { router.push(dolyamiHref); return }
+      if (!isInCart) {
+         if (cartDisabled) return
+         handleAddToCart()
+      }
+      router.push(`/checkout?pay=${encodeURIComponent(k)}`)
    }
 
    const scrollTo = (id) => {
@@ -647,7 +669,7 @@ const Main = ({ data: item, initialVariantId, initialSimId }) => {
                      <>
                         <span>/</span>
                         <Link
-                           href={`/catalog?cat=${item.category.slug}`}
+                           href={catHref(item.category.slug)}
                            onClick={() => { setBrandId(null); setModelId(null) }}
                         >{item.category.name}</Link>
                      </>
@@ -665,7 +687,7 @@ const Main = ({ data: item, initialVariantId, initialSimId }) => {
                   caption={galleryCaption}
                   label={galleryLabel}
                   isNew={!!item?.isNew && !item?.isHit}
-                  art={item?._static ? <AccArt sub={item._sub} size={300} /> : null}
+                  art={item?._static && !item?.variants?.[0]?.images?.length ? <AccArt sub={item._sub} size={300} /> : null}
                />
 
                <div className="info">
@@ -800,10 +822,10 @@ const Main = ({ data: item, initialVariantId, initialSimId }) => {
                         <p className="price-note">*Цена указана с учетом скидки за наличный расчет. Стоимость товара может меняться в течение дня — актуальную информацию по товару уточняйте у наших менеджеров перед оформлением заказа.</p>
                         <div className="paylist">
                            {PAY.map((o) => (
-                              <div key={o.k}>
-                                 <span>{o.n}{o.m && o.k !== 'halva' ? <> <small>+{o.m}%</small></> : null}</span>
-                                 <b>{o.k === 'halva' ? `${rub(monthly(currentPrice))} × 36` : rub(payPrice(currentPrice, o.k))}</b>
-                              </div>
+                              <button key={o.k} type="button" onClick={() => buyWith(o.k)} disabled={cartDisabled && !isInCart} aria-label={`Оформить: ${o.n}, ${tilePrice(o.k)}`}>
+                                 <span>{o.n}{o.m && o.k !== 'halva' && o.k !== DOLYAMI ? <> <small>+{o.m}%</small></> : null}</span>
+                                 <b>{tilePrice(o.k)}</b>
+                              </button>
                            ))}
                         </div>
                      </>
@@ -835,6 +857,12 @@ const Main = ({ data: item, initialVariantId, initialSimId }) => {
                      )}
                   </div>
 
+                  {dolyamiHref && PAY.some(m => m.k === DOLYAMI) && (
+                     <div className="cta-row">
+                        <Link prefetch={false} href={dolyamiHref} className="btn btn-line">{DOLYAMI_BUY_LABEL}</Link>
+                     </div>
+                  )}
+
                   {!item?._static && <div className="cta-row sm two">
                      <button type="button" className="btn btn-line ico" onClick={handleAddToFavorites} aria-pressed={cmpMounted && liked}>
                         {heart}{cmpMounted && liked ? 'В избранном' : 'В избранное'}
@@ -849,6 +877,9 @@ const Main = ({ data: item, initialVariantId, initialSimId }) => {
                         }}
                      >{bars}{cmpMounted && inCompare ? 'В сравнении' : 'Сравнить'}</button>
                   </div>}
+
+                  {/* как забрать в магазине: заказ или звонок перед поездкой */}
+                  <PickupBox />
 
                   <ul className="facts">
                      <li>{icon(<><path d="M3 7h11v9H3z" /><path d="M14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="1.8" /><circle cx="17" cy="18" r="1.8" /></>)}{inStock ? <span><b>Сегодня по Санкт-Петербургу</b> — курьер от 690 ₽, по России — СДЭК</span> : <span><b>{so.days} + курьер по Санкт-Петербургу</b> — в день поступления, от 690 ₽; по России — СДЭК</span>}</li>

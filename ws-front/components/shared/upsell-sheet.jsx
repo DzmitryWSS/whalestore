@@ -4,8 +4,9 @@ import { useRouter } from 'next/navigation'
 import { useUpsellStore } from '@/components/store/use-upsell'
 import { useProductStore } from '@/components/store/use-product'
 import { useServicesStore } from '@/components/store/use-services'
-import { accessoriesFor } from '@/lib/accessories-data'
+import { accessoriesFor, bundleTop } from '@/lib/accessories-data'
 import useApiAccessories from '@/lib/use-api-accessories'
+import useStaticAcc from '@/lib/use-static-acc'
 import { AccThumb } from './acc-art'
 import { svcPrice } from '@/lib/services-data'
 import { useSvcList } from '@/lib/use-site-lists'
@@ -23,10 +24,11 @@ export default function UpsellSheet() {
   const xwarOn = useServicesStore(s => !!s.selected.xwar)
   const toggleSvc = useServicesStore(s => s.toggle)
   const api = useApiAccessories(open)
+  const statics = useStaticAcc(open)
 
   if (!open || !line) return null
   const { product, variant, color, sim } = line
-  const list = accessoriesFor(product, api).slice(0, 4)
+  const list = bundleTop(accessoriesFor(product, api, statics)).slice(0, 4)
   const xw = SVC.find(x => x.k === 'xwar')
   const phonePrice = linePrice({ product, selectedVariant: variant, selectedSimtype: sim })
   const label = lineLabel({ product, selectedVariant: variant, selectedColor: color, selectedSimtype: sim })
@@ -48,7 +50,7 @@ export default function UpsellSheet() {
               <div className="sh-i" key={a.id}>
                 <span className="bnd-im"><AccThumb a={a} /></span>
                 <span className="bnd-t"><b>{a.title}</b><small>{rub(linePrice({ product: a, selectedVariant: a.variants?.[0], selectedSimtype: a.variants?.[0]?.simTypes?.[0] }))}</small></span>
-                <button type="button" className={`add${on ? ' in' : ''}`} onClick={() => (on ? removeAccessory(a) : addAccessory(a))} aria-label={on ? 'Убрать из корзины' : 'Добавить'}>{on ? CHECK : PLUS}</button>
+                <button type="button" className={`add${on ? ' in' : ''}`} onClick={() => (on ? removeAccessory(a) : addAccessory(a, { goal: 'upsell_add' }))} aria-label={on ? 'Убрать из корзины' : 'Добавить'}>{on ? CHECK : PLUS}</button>
               </div>
             )
           })}

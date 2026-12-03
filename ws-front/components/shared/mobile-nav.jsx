@@ -107,15 +107,15 @@ const MobileNav = () => {
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
                     </button>
                     <Link href="/catalog" onClick={() => setOpen(false)} className="item">Каталог</Link>
-                    <Link href="/catalog?cat=iphone" onClick={() => setOpen(false)} className="item">iPhone</Link>
-                    {shown('smartfony') && <Link href="/catalog?cat=smartfony" onClick={() => setOpen(false)} className="item">{nm('smartfony', 'Смартфоны')}</Link>}
-                    {shown('naushniki') && <Link href="/catalog?cat=naushniki" onClick={() => setOpen(false)} className="item">{nm('naushniki', 'Наушники')}</Link>}
+                    <Link href="/catalog/iphone" onClick={() => setOpen(false)} className="item">iPhone</Link>
+                    {shown('smartfony') && <Link href="/catalog/smartfony" onClick={() => setOpen(false)} className="item">{nm('smartfony', 'Смартфоны')}</Link>}
+                    {shown('naushniki') && <Link href="/catalog/naushniki" onClick={() => setOpen(false)} className="item">{nm('naushniki', 'Наушники')}</Link>}
                     <Link href="/trade-in" onClick={() => setOpen(false)} className="item" style={{ color: 'var(--sky, #8FB0FF)' }}>Трейд-ин</Link>
                     <Link href="/repair" onClick={() => setOpen(false)} className="item">Ремонт</Link>
                     <Link href="/delivery" onClick={() => setOpen(false)} className="item">Доставка и оплата</Link>
                     <Link href="/warranty" onClick={() => setOpen(false)} className="item">Гарантия</Link>
                     <Link href="/#picker" onClick={() => setOpen(false)} className="item">Подбор по бюджету</Link>
-                    {shown('bu') && <Link href="/catalog?cat=bu" onClick={() => setOpen(false)} className="item">{nm('bu', 'Б/У техника')}</Link>}
+                    {shown('bu') && <Link href="/catalog/bu" onClick={() => setOpen(false)} className="item">{nm('bu', 'Б/У техника')}</Link>}
                     <button type="button" className="item" onClick={handleSpecialOrderClick}>Привезём под заказ</button>
                     {shown('aksessuary') && <Link href="/accessories" onClick={() => setOpen(false)} className="item">{nm('aksessuary', 'Аксессуары')}</Link>}
                     <Link href="/#specials" onClick={() => setOpen(false)} className="item">Акции</Link>

@@ -47,6 +47,19 @@ const nextConfig = {
       { source: '/service/:path*', destination: '/repair', statusCode: 301 },
       // the ready-made 20 W adapter is the same product as the one in the shop's catalog (the TZ asks for one card)
       { source: '/product/acc-apple-20w', destination: '/product/adapter-pitaniya-apple-usb-c-20vt', statusCode: 301 },
+      // the old site's «О нас» page: the shop's address, hours and contacts now live on /contacts
+      { source: '/about', destination: '/contacts', statusCode: 301 },
+      { source: '/about/:path*', destination: '/contacts', statusCode: 301 },
+      // products that were in the old sitemap and are no longer sold: search engines and old links land on their category
+      // (if one of them comes back to the catalog with the same address, delete its line here)
+      { source: '/product/iphone-13-pro-bu', destination: '/catalog/bu', statusCode: 301 },
+      { source: '/product/iphone-13-mini-128-bu', destination: '/catalog/bu', statusCode: 301 },
+      { source: '/product/google-pixel-10-pro-xl', destination: '/catalog/smartfony', statusCode: 301 },
+      { source: '/product/google-pixel-10-pro', destination: '/catalog/smartfony', statusCode: 301 },
+      { source: '/product/samsung-galaxy-s24-ultra', destination: '/catalog/smartfony', statusCode: 301 },
+      { source: '/product/samsung-galaxy-s24', destination: '/catalog/smartfony', statusCode: 301 },
+      { source: '/product/macbook-air-13-m4', destination: '/catalog/noutbuki', statusCode: 301 },
+      { source: '/product/multistayler-dyson-airwrap-compele-long-hs-05', destination: '/catalog/dyson', statusCode: 301 },
     ];
   },
   async headers() {

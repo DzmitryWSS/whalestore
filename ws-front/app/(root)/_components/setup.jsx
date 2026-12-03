@@ -102,7 +102,12 @@ export default function Setup() {
         }
     ]
 
+    // Yandex builds the mobile snippet from page text; this service list (warranty +1 year…) was shown instead of the description.
+    // <!--noindex--> keeps it out of the snippet, the meta description wins.
+    const mark = (s) => <span hidden dangerouslySetInnerHTML={{ __html: s }} />
     return (
+        <>
+        {mark('<!--noindex-->')}
         <section className="section" id="setup">
             <div className="sec-head">
                 <div>
@@ -122,5 +127,7 @@ export default function Setup() {
                 ))}
             </div>
         </section>
+        {mark('<!--/noindex-->')}
+        </>
     )
 }

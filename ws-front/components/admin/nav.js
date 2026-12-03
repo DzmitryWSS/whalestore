@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Inbox, ShoppingCart, Users, BarChart3, Package, LayoutGrid, Send, BadgePercent, Smartphone, Megaphone,
   Ticket, ArrowLeftRight, Wrench, Settings2, Truck, Type, MessageCircleQuestion, Star, Bell, Search, FileText,
-  Plug, Download, UserCog, History, Database, ListTree, FileSpreadsheet,
+  Plug, Download, UserCog, History, Database, ListTree, FileSpreadsheet, Cable,
 } from "lucide-react"
 
 // Sections of the admin panel — same groups and order as v2/admin.html
@@ -14,6 +14,7 @@ export const ADMIN_NAV = [
   { k: "reports", t: "Отчёты", href: "/admin-reports", icon: BarChart3 },
   { hdr: "Каталог" },
   { k: "goods", t: "Товары", href: "/admin-product", icon: Package },
+  { k: "acc", t: "Аксессуары", href: "/admin-acc", icon: Cable },
   { k: "show", t: "Витрина и порядок", href: "/admin-show", icon: LayoutGrid },
   { k: "sections", t: "Разделы и подгруппы", href: "/admin-sections", icon: ListTree },
   { k: "tg", t: "Прайсы из Telegram", href: "/admin-tg", icon: Send },

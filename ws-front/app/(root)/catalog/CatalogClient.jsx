@@ -15,6 +15,8 @@ import SpecialOrderStrip from '@/components/shared/special-order-strip'
 import { matchesQuery } from '@/lib/search-translate'
 import useSiteSetting from '@/lib/use-site-setting'
 import { groupByProduct } from '@/lib/group-variants'
+import { ASUB } from '@/lib/accessories-data'
+import { useAccKinds } from '@/lib/use-acc-config'
 import { visibleCategories, sectionBySlug, inSubgroup, CAT_ORDER } from '@/lib/sections'
 
 function plural(n, forms) {
@@ -207,6 +209,8 @@ export default function CatalogClient({
     // the tab is part of the address: /catalog/<section>/<tab>
     const urlSub = searchParams.sub || pathname.match(/^\/catalog\/[^/]+\/([^/?#]+)/)?.[1] || '';
     const [selectedSub, setSelectedSub] = useState(urlSub);
+    const [selectedKind, setSelectedKind] = useState(''); // accessory kind (Clear Case…) inside a type
+    const allKinds = useAccKinds();
     useEffect(() => { setSelectedSub(urlSub); }, [urlSub]);
 
     // the header search navigates to /catalog?q=… while this page is already open: follow the URL
@@ -227,6 +231,7 @@ export default function CatalogClient({
     const [selectedDiags, setSelectedDiags] = useState(new Set());
     const [selectedRate, setSelectedRate] = useState(0);
     const [stockOnly, setStockOnly] = useState(false);
+    const [hitsOnly, setHitsOnly] = useState(false);
     const [priceMinInput, setPriceMinInput] = useState('');
     const [priceMaxInput, setPriceMaxInput] = useState('');
 
@@ -246,6 +251,9 @@ export default function CatalogClient({
         diag: false,
         rate: false,
         stock: true,
+        type: true,
+        kind: true,
+        hit: true,
     });
 
     const toggleFgrp = (key) => {
@@ -278,6 +286,7 @@ export default function CatalogClient({
         params.delete('model');
         params.delete('sub');
         setSelectedSub('');
+        setSelectedKind('');
         const qs = params.toString();
         router.push(`/catalog${qs ? `?${qs}` : ''}`, { scroll: false });
     };
@@ -285,6 +294,7 @@ export default function CatalogClient({
     // tabs inside the section («Все · Чехлы · …»): the address keeps the tab, so a tab can be shared and indexed
     const changeSub = (slug) => {
         setSelectedSub(slug);
+        setSelectedKind('');
         setSelectedModelName(null); // a model of another tab («iPhone 17» under «Samsung») would leave the list empty
         setShownLimit(PAGE_SIZE);
         // only the address changes (no reload): the products are already here
@@ -317,6 +327,15 @@ export default function CatalogClient({
     const section = useMemo(() => sectionBySlug(sections, selectedCat), [sections, selectedCat]);
     const subTabs = useMemo(() => section?.subgroups || [], [section]);
     const activeSub = subTabs.find(s => s.slug === selectedSub) || null;
+
+    // kinds of the open accessory tab («Чехлы» → Clear Case…): only those that have products
+    const kindTiles = useMemo(() => {
+        if (selectedCat !== 'aksessuary' || !activeSub) return [];
+        const type = Object.keys(ASUB).find(k => ASUB[k].toLowerCase() === String(activeSub.name || '').trim().toLowerCase());
+        if (!type) return [];
+        const inTab = initialProducts.filter(p => p._kind && inSubgroup(p, activeSub, subTabs));
+        return allKinds.filter(k => k.sub === type && inTab.some(p => p._kind === k.id)).map(k => ({ ...k, count: inTab.filter(p => p._kind === k.id).length }));
+    }, [selectedCat, activeSub, subTabs, initialProducts, allKinds]);
 
     // Active Category Title
     const activeCategoryTitle = useMemo(() => {
@@ -355,6 +374,7 @@ export default function CatalogClient({
 
             // tab inside the section
             if (activeSub && !inSubgroup(p, activeSub, subTabs)) return false;
+            if (selectedKind && p._kind !== selectedKind) return false;
 
             // Search query filter
             if (searchQuery.trim()) {
@@ -367,7 +387,7 @@ export default function CatalogClient({
 
             return true;
         });
-    }, [initialProducts, selectedCat, searchQuery, urlNew, activeSub, subTabs]);
+    }, [initialProducts, selectedCat, searchQuery, urlNew, activeSub, subTabs, selectedKind]);
 
     // Precompute the best studio image for each model across all initial products
     const modelBestImageMap = useMemo(() => {
@@ -623,6 +643,8 @@ export default function CatalogClient({
                 return false;
             }
 
+            if (hitsOnly && !item.isHit) return false;
+
             // Stock
             if (stockOnly) {
                 if (v?.isAvailable === false || price <= 0) return false;
@@ -630,7 +652,16 @@ export default function CatalogClient({
 
             return true;
         });
-    }, [allVariants, getVariantPrice, priceMinInput, priceMaxInput, selectedBrands, selectedMemories, selectedColors, selectedSims, selectedDiags, selectedRate, stockOnly]);
+    }, [allVariants, getVariantPrice, priceMinInput, priceMaxInput, selectedBrands, selectedMemories, selectedColors, selectedSims, selectedDiags, selectedRate, stockOnly, hitsOnly, selectedKind]);
+
+    // variants of one phone model: the smallest memory first, the cheapest inside it (256 ГБ before 512 ГБ / 1 ТБ / 2 ТБ) instead of the order the API returns them;
+    // other things (accessories, different models) keep their order — 0 = tie
+    const sameModelByPrice = useCallback((a, b) => {
+        const ma = extractProductModel(a, officialModelMap), mb = extractProductModel(b, officialModelMap);
+        if (!isPhoneModel(ma) || ma !== mb) return 0;
+        const gb = (x) => memoryGb(formatMemory(x?.variants?.[0]?.memory?.name || '')) || Infinity;
+        return gb(a) - gb(b) || (getVariantPrice(a) || Infinity) - (getVariantPrice(b) || Infinity) || 0; // 256 ГБ first, then by price; no memory / no price = last
+    }, [officialModelMap, getVariantPrice]);
 
     // 8. Sort filtered variants
     const sortedVariants = useMemo(() => {
@@ -641,7 +672,7 @@ export default function CatalogClient({
         } else if (sort === 'desc') {
             list.sort((a, b) => getVariantPrice(b) - getVariantPrice(a));
         } else if (sort === 'new') {
-            list.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
+            list.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) || phoneModelCmp(a, b, officialModelMap) || sameModelByPrice(a, b));
         } else if (sort === 'rate') {
             list.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
         } else {
@@ -657,12 +688,12 @@ export default function CatalogClient({
                 const byModel = phoneModelCmp(a, b, officialModelMap);
                 if (byModel) return byModel;
                 if (b.isHit !== a.isHit) return (b.isHit ? 1 : 0) - (a.isHit ? 1 : 0);
-                return 0;
+                return sameModelByPrice(a, b);
             });
         }
 
         return list;
-    }, [filteredVariants, sort, getVariantPrice, officialModelMap, adminRank]);
+    }, [filteredVariants, sort, getVariantPrice, officialModelMap, adminRank, sameModelByPrice]);
 
     // 8b. The general smartphone catalog shows one variable card per model (it opens to its variants on the product page);
     // once a model is picked in the model row, its variants are separate cards again
@@ -686,8 +717,10 @@ export default function CatalogClient({
         count += selectedDiags.size;
         if (selectedRate > 0) count++;
         if (stockOnly) count++;
+        if (hitsOnly) count++;
+        if (selectedKind) count++;
         return count;
-    }, [priceMinInput, priceMaxInput, selectedBrands, selectedMemories, selectedColors, selectedSims, selectedDiags, selectedRate, stockOnly]);
+    }, [priceMinInput, priceMaxInput, selectedBrands, selectedMemories, selectedColors, selectedSims, selectedDiags, selectedRate, stockOnly, hitsOnly, selectedKind]);
 
     // Reset filters
     const resetFilters = () => {
@@ -700,6 +733,8 @@ export default function CatalogClient({
         setSelectedDiags(new Set());
         setSelectedRate(0);
         setStockOnly(false);
+        setHitsOnly(false);
+        setSelectedKind('');
         setShownLimit(PAGE_SIZE);
     };
 
@@ -819,6 +854,17 @@ export default function CatalogClient({
                         <button className="chip" type="button" aria-pressed={!activeSub} onClick={() => changeSub('')}>{section.allLabel || 'Все'}</button>
                         {subTabs.map(t => (
                             <button key={t.id} className="chip" type="button" aria-pressed={activeSub?.id === t.id} onClick={() => changeSub(t.slug)}>{t.name}</button>
+                        ))}
+                    </div>
+                )}
+
+                {kindTiles.length > 0 && (
+                    <div className="kind-tiles" role="group" aria-label="Вид">
+                        <button type="button" className="kind-t" aria-pressed={!selectedKind} onClick={() => { setSelectedKind(''); setShownLimit(PAGE_SIZE); }}>Все виды</button>
+                        {kindTiles.map(k => (
+                            <button key={k.id} type="button" className="kind-t" aria-pressed={selectedKind === k.id} onClick={() => { setSelectedKind(k.id); setShownLimit(PAGE_SIZE); }}>
+                                {k.name}<small>{k.count}</small>
+                            </button>
                         ))}
                     </div>
                 )}
@@ -998,6 +1044,47 @@ export default function CatalogClient({
                                 </div>
                             </div>
                         </section>
+
+                        {/* Accessories: type, kind and hits (price, brand and stock are below) */}
+                        {selectedCat === 'aksessuary' && subTabs.length > 0 && (
+                        <section className={`fgrp ${fgrpOpen.type ? 'open' : ''}`}>
+                            <button type="button" className="fgrp-h" onClick={() => toggleFgrp('type')} aria-expanded={fgrpOpen.type} aria-controls="fg-type">
+                                <span>Тип</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                            </button>
+                            <div className="fgrp-b" id="fg-type" hidden={!fgrpOpen.type}>
+                                <div className="chk-grid">
+                                    <label className="chk"><input type="radio" name="f-type" checked={!activeSub} onChange={() => changeSub('')} /><span>{section.allLabel || 'Все'}</span></label>
+                                    {subTabs.map(t => <label key={t.id} className="chk"><input type="radio" name="f-type" checked={activeSub?.id === t.id} onChange={() => changeSub(t.slug)} /><span>{t.name}</span></label>)}
+                                </div>
+                            </div>
+                        </section>
+                        )}
+                        {kindTiles.length > 0 && (
+                        <section className={`fgrp ${fgrpOpen.kind ? 'open' : ''}`}>
+                            <button type="button" className="fgrp-h" onClick={() => toggleFgrp('kind')} aria-expanded={fgrpOpen.kind} aria-controls="fg-kind">
+                                <span>Вид{selectedKind && <i className="fcount">1</i>}</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                            </button>
+                            <div className="fgrp-b" id="fg-kind" hidden={!fgrpOpen.kind}>
+                                <div className="chk-grid">
+                                    <label className="chk"><input type="radio" name="f-kind" checked={!selectedKind} onChange={() => { setSelectedKind(''); setShownLimit(PAGE_SIZE); }} /><span>Все</span></label>
+                                    {kindTiles.map(k => <label key={k.id} className="chk"><input type="radio" name="f-kind" checked={selectedKind === k.id} onChange={() => { setSelectedKind(k.id); setShownLimit(PAGE_SIZE); }} /><span>{k.name}</span></label>)}
+                                </div>
+                            </div>
+                        </section>
+                        )}
+                        {selectedCat === 'aksessuary' && (
+                        <section className={`fgrp ${fgrpOpen.hit ? 'open' : ''}`}>
+                            <button type="button" className="fgrp-h" onClick={() => toggleFgrp('hit')} aria-expanded={fgrpOpen.hit} aria-controls="fg-hit">
+                                <span>Хиты{hitsOnly && <i className="fcount">1</i>}</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                            </button>
+                            <div className="fgrp-b" id="fg-hit" hidden={!fgrpOpen.hit}>
+                                <label className="chk"><input type="checkbox" checked={hitsOnly} onChange={(e) => { setHitsOnly(e.target.checked); setShownLimit(PAGE_SIZE); }} /><span>Только хиты</span></label>
+                            </div>
+                        </section>
+                        )}
 
                         {/* Accordion: Brands */}
                         {filterOptions.brands.length > 1 && (

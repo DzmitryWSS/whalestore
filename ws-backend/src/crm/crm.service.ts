@@ -4,6 +4,14 @@ import { SettingsService } from 'src/settings/settings.service';
 import { CustomerNoteDto, LeadPatchDto, OrderPatchDto } from './crm.dto';
 import { digits, leadNo, ORDER_STEPS, orderNo, parseLines, rowOf } from './crm.util';
 
+// T-Bank payment status -> what the admin shows (table Payment)
+export const PAY_LABEL: Record<string, string> = {
+  NEW: 'Ожидает оплаты', FORM_SHOWED: 'Ожидает оплаты', AUTHORIZED: 'Деньги заблокированы', CONFIRMED: 'Оплачен онлайн',
+  REJECTED: 'Отклонён банком', AUTH_FAIL: 'Оплата не прошла', CANCELED: 'Платёж отменён', DEADLINE_EXPIRED: 'Не оплачен вовремя',
+  REVERSED: 'Блокировка снята', PARTIAL_REFUNDED: 'Частичный возврат', REFUNDED: 'Возврат', ERROR: 'Платёж не создан',
+};
+const ORDER_INCLUDE = { notes: { orderBy: { createdAt: 'asc' as const } }, payments: { orderBy: { createdAt: 'desc' as const } } };
+
 @Injectable()
 export class CrmService {
   constructor(private prisma: PrismaService, private settings: SettingsService) { }
@@ -31,7 +39,9 @@ export class CrmService {
   async lead(id: string) {
     const l = await this.prisma.lead.findUnique({ where: { id }, include: { notes: { orderBy: { createdAt: 'asc' } } } });
     if (!l) throw new NotFoundException();
-    return this.leadView(l);
+    // переписка чата нужна только в карточке заявки, в список её не отдаём
+    const messages = (l.payload as any)?.messages;
+    return { ...this.leadView(l), messages: l.type === 'CHAT' && Array.isArray(messages) ? messages : [] };
   }
 
   async patchLead(id: string, dto: LeadPatchDto, by: string) {
@@ -74,19 +84,27 @@ export class CrmService {
       lines, total, items: lines.map((x: any) => x.name + (x.qty > 1 ? ` × ${x.qty}` : '')).join(' + '),
       assignee: l.assignee,
       notes: (l.notes || []).map((n: any) => ({ id: n.id, user: n.user, text: n.text, createdAt: n.createdAt })),
+      // online payments, newest first (amounts in rubles)
+      payments: (l.payments || []).map((x: any) => ({
+        id: x.id, method: x.method, paymentId: x.paymentId, status: x.status, label: PAY_LABEL[x.status] || x.status,
+        amount: x.amount / 100, paid: x.paidAmount != null ? x.paidAmount / 100 : null, error: x.error, createdAt: x.createdAt, updatedAt: x.updatedAt,
+        events: ((x.events as any[]) || []).map(e => ({ status: e.status, label: PAY_LABEL[e.status] || e.status, amount: (e.amount || 0) / 100, at: e.at })),
+      })),
     };
   }
 
-  async orders(stepName?: string) {
+  // «Оплачены онлайн»: orders with a confirmed T-Bank payment
+  async orders(stepName?: string, pay?: string) {
     const where: any = { type: 'ORDER' };
     if (stepName === 'Отменён') where.status = 'CANCELED';
     else if (stepName) { where.orderStep = ORDER_STEPS.indexOf(stepName); where.status = { not: 'CANCELED' }; }
-    const rows = await this.prisma.lead.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300, include: { notes: { orderBy: { createdAt: 'asc' } } } });
+    if (pay === 'paid') where.payments = { some: { status: 'CONFIRMED' } };
+    const rows = await this.prisma.lead.findMany({ where, orderBy: { createdAt: 'desc' }, take: 300, include: ORDER_INCLUDE });
     return rows.map(r => this.orderView(r));
   }
 
   async order(id: string) {
-    const l = await this.prisma.lead.findUnique({ where: { id }, include: { notes: { orderBy: { createdAt: 'asc' } } } });
+    const l = await this.prisma.lead.findUnique({ where: { id }, include: ORDER_INCLUDE });
     if (!l || l.type !== 'ORDER') throw new NotFoundException();
     return this.orderView(l);
   }

@@ -66,6 +66,11 @@ export default function Leads() {
                 <dl className="kv">{lead.rows.map((r, i) => <div key={i} style={{ display: "contents" }}><dt>{r.k}</dt><dd>{r.v}</dd></div>)}</dl>
                 {lead.tgStatus === "FAILED" && <p className="hint" style={{ color: "var(--bad)" }}>В Telegram не отправилось — заявка сохранена здесь.</p>}
               </Card>
+              {lead.messages?.length > 0 && (
+                <Card title="Переписка в чате">
+                  <div className="log">{lead.messages.map((m, i) => <div key={i}><time>{fmtDT(m.at)}</time><span><b>{m.role === "user" ? "👤 Посетитель" : "🤖 Бот"}:</b> {m.text}</span></div>)}</div>
+                </Card>
+              )}
               <Card>
                 <div className="grid2">
                   <label className="fld">Статус<Select value={lead.status} onChange={(v) => patch({ status: v })} options={LST} /></label>

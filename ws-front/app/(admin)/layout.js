@@ -9,6 +9,7 @@ import { Toaster } from "sonner"
 export const metadata = {
   title: 'Панель администратора',
   description: 'Панель администратора',
+  robots: { index: false, follow: false }, // the admin is not for search engines
 }
 
 const AdminLayout = ({ children }) => {

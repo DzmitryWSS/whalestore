@@ -13,6 +13,13 @@ import {
     CreditCard,
 } from "lucide-react";
 import Help from "../_components/help";
+import { withSeo } from "@/lib/seo";
+
+// without its own <head> the page inherited the home page's title, description and canonical
+export const metadata = withSeo({
+    title: "Рассрочка и кредит на технику в Санкт-Петербурге | Whale Store",
+    description: "Рассрочка Халва 0-0-36 без первого взноса, Яндекс Сплит и Долями на смартфоны, ноутбуки и другую технику в Whale Store. Санкт-Петербург, Бухарестская 94к1.",
+}, "/rassrochka-i-kredit");
 
 const RassrochkaPage = () => {
     return (

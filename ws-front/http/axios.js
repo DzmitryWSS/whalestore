@@ -52,6 +52,17 @@ axiosClient.interceptors.response.use(
 
 // ADMIN token interceptor
 if (typeof window !== "undefined") {
+	// token yo'q/bekor qilingan (hisob o'chirilgan) → qayta login
+	$axiosAdmin.interceptors.response.use(
+		(response) => response,
+		(error) => {
+			if (error.response?.status === 401 && !String(error.config?.url || '').includes('/auth/login-admin')) {
+				Cookies.remove('a-token')
+				if (!window.location.pathname.startsWith('/admin-login')) window.location.href = '/admin-login'
+			}
+			return Promise.reject(error)
+		}
+	)
 	$axiosAdmin.interceptors.request.use((config) => {
 		const token = Cookies.get('a-token')
 		if (token) {

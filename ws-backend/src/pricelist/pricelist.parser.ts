@@ -298,7 +298,9 @@ export function parsePricelist(text: string, products: PLProduct[], opts: PLOpti
       for (const k in mm) if (/^sm-/.test(k) && cl.indexOf(k) === 0 && k.length > bk.length) bk = k;
       if (bk) { const cp = products.find(q => norm(q.title) === mm[bk]); if (cp) { p = cp; byCode = true; } }
     }
-    const chip = /(^|\s)m\d(\s|$)|(^|\s)a18 pro|macbook|(^|\s)(mba|mbp|neo)(\s|$)/.test(t) && !/(^|\s)ipad/.test(t);
+    // «M8» в названии самого товара (POCO M8, Redmi…) — это не чип Apple M1–M9
+    const ownM = !!p && ruleFor(p)?.id !== 'mac' && /(^|\s)m\d(\s|$)/.test(norm(p.title));
+    const chip = !ownM && /(^|\s)m\d(\s|$)|(^|\s)a18 pro|macbook|(^|\s)(mba|mbp|neo)(\s|$)/.test(t) && !/(^|\s)ipad/.test(t);
     if (!byCode && (!p || ruleFor(p)?.tokens || chip)) {
       const x = tokenMatch(t);
       if (x) { tm = x; p = x.p; } else if (chip && p && !ruleFor(p)?.tokens) p = null;

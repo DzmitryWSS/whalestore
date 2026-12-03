@@ -15,7 +15,8 @@ import { dlvCost } from '@/lib/site-services'
 import { useSvcList, useDlvMap } from '@/lib/use-site-lists'
 import { linePrice, rub, lineLabel, lineImage, deviceSum, isPhoneOrTablet, servicesFor } from '@/lib/cart-utils'
 import { reachMetrikaGoal, ecom, ecomLine } from "@/components/helpers/metrika"
-import { halvaMonthly, payMethod, payPrice } from '@/lib/pricing'
+import { DOLYAMI, dolyamiTile, halvaMonthly, payMethod, payPrice, payTilePrice, payWhere } from '@/lib/pricing'
+import useDolyamiQuote, { dolyamiQuoteLine } from '@/lib/use-dolyami-quote'
 import usePayConfig from '@/lib/use-pay-config'
 import { refreshCartLines } from '@/lib/refresh-cart'
 import { cleanTitle } from '@/lib/titles'
@@ -50,12 +51,30 @@ function formatPhone(val) {
     return '+' + input.substring(0, 15)
 }
 
-const CheckoutClient = () => {
+// what the buyer is told under each payment method
+const PAY_NOTE = {
+    cash: 'Оплата в магазине или курьеру при получении',
+    card: 'Оплата онлайн',
+    halva: 'Оформление при личном присутствии в магазине',
+    [DOLYAMI]: 'Оформление онлайн',
+}
+
+// quickLine (from page.jsx) = «Купить долями онлайн сейчас»: one item, «Долями» chosen; the cart, its services and promo code stay as they are.
+// null = the link's item could not be opened.
+const CheckoutClient = ({ quickLine }) => {
+    const quick = quickLine !== undefined
+    const [quickLines, setQuickLines] = useState(quickLine ? [quickLine] : [])
+    const [quickSvc, setQuickSvc] = useState({})
+    const [quickPromo, setQuickPromo] = useState(null)
     const { selectedProducts, removeLine, clearAll, replaceLines } = useProductStore()
-    const svcSelected = useServicesStore(s => s.selected)
-    const toggleSvc = useServicesStore(s => s.toggle)
-    const removeSvc = useServicesStore(s => s.remove)
-    const applied = usePromoStore(s => s.applied) // the promo code entered in the cart or here
+    const cartSvc = useServicesStore(s => s.selected)
+    const toggleCartSvc = useServicesStore(s => s.toggle)
+    const removeCartSvc = useServicesStore(s => s.remove)
+    const cartPromo = usePromoStore(s => s.applied) // the promo code entered in the cart or here
+    const svcSelected = quick ? quickSvc : cartSvc
+    const toggleSvc = quick ? (k) => setQuickSvc(s => ({ ...s, [k]: !s[k] })) : toggleCartSvc
+    const removeSvc = quick ? (k) => setQuickSvc(s => ({ ...s, [k]: false })) : removeCartSvc
+    const applied = quick ? quickPromo : cartPromo
     const clearPromo = usePromoStore(s => s.clear)
     const clearSvc = useServicesStore(s => s.clear)
 
@@ -64,33 +83,45 @@ const CheckoutClient = () => {
     const DLV = useDlvMap()
     const PAY = usePayConfig() // markups and visibility of payment methods from the admin («Цены и оплата»)
     useEffect(() => { setMounted(true) }, [])
+    // ?pay=dolyami — the method chosen by a payment tile on the product page
+    useEffect(() => {
+        const k = new URLSearchParams(window.location.search).get('pay')
+        if (k && PAY.some(m => m.k === k)) setForm(f => ({ ...f, pay: k }))
+    }, [PAY.map(m => m.k).join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    const [form, setForm] = useState({ name: '', phone: '', email: '', delivery: 'pickup', addr: '', comment: '', pd: false, pay: 'cash' })
+    const [form, setForm] = useState({ name: '', phone: '', email: '', delivery: 'pickup', addr: '', comment: '', pd: false, pay: quick ? DOLYAMI : 'cash', online: true })
     const [priceNote, setPriceNote] = useState('') // «цены обновились» / «товар недоступен» after the cart was re-priced
     const refreshed = useRef(false)
     const [sending, setSending] = useState(false)
     const [done, setDone] = useState(false)
     const [msg, setMsg] = useState('')
 
-    const lines = mounted ? selectedProducts : []
+    const lines = quick ? quickLines : mounted ? selectedProducts : []
     const total = lines.reduce((a, l) => a + linePrice(l) * (l.count || 0), 0)
+    const payKey = PAY.some(m => m.k === form.pay) ? form.pay : 'cash' // a method switched off in the admin falls back to cash
+    const hasDolyami = PAY.some(m => m.k === DOLYAMI)
+    const payingDolyami = payKey === DOLYAMI
+    // Долями: the server prices it (markup by category), see lib/use-dolyami-quote.js
+    const dolyami = useDolyamiQuote(lines.map(dolyamiQuoteLine), hasDolyami, lines.map(linePrice))
     const devTotal = deviceSum(lines)
     const svcList = servicesFor(lines, SVC)
     const chosen = SVC.filter(x => svcSelected[x.k] && (!x.ipad || svcList.includes(x)))
     const svcTotal = chosen.reduce((a, x) => a + svcPrice(x, devTotal), 0)
     const d = DLV[form.delivery] || DLV.pickup
     // goods in the chosen payment method (cash price + markup, one formula: lib/pricing.js); services and delivery are not marked up
-    const pm = payMethod(form.pay)
-    const goods = payPrice(total, form.pay)
+    const pm = payMethod(payKey)
+    const goods = payingDolyami ? dolyami.total : payPrice(total, payKey) // null while the Долями price is loading
     const promoOff = mounted && applied ? applied.discount : 0
-    const payable = goods + svcTotal - promoOff
+    const payable = goods === null ? null : goods + svcTotal - promoOff
+    // card / SBP / Долями can be paid right here through T-Bank (pm.online: 'always' — only online, 'option' — the buyer chooses)
+    const payNow = pm.online === 'always' || (pm.online === 'option' && form.online)
     const dlvNote = form.delivery === 'pickup' ? '' : `+ доставка ${dlvCost(d)}`
 
     // Cart prices are saved in the browser and can be stale: re-price the lines from the shop before the order is placed.
     // Returns the result so submit can stop when something changed.
     const refreshPrices = async () => {
-        const r = await refreshCartLines(useProductStore.getState().selectedProducts)
-        if (r.changes.length) replaceLines(r.lines)
+        const r = await refreshCartLines(quick ? quickLines : useProductStore.getState().selectedProducts)
+        if (r.changes.length) (quick ? setQuickLines : replaceLines)(r.lines)
         const parts = []
         if (r.changes.length) parts.push(`Цены обновились: ${r.changes.map(c => `${c.title} ${rub(c.from)} → ${rub(c.to)}`).join('; ')}.`)
         if (r.problems.length) parts.push(`Нет в наличии или без цены: ${r.problems.map(p => p.title).join(', ')}. Уберите из заказа.`)
@@ -98,7 +129,7 @@ const CheckoutClient = () => {
         return r
     }
     useEffect(() => {
-        if (!mounted || refreshed.current || !selectedProducts.length) return
+        if (quick || !mounted || refreshed.current || !selectedProducts.length) return
         refreshed.current = true
         refreshPrices().catch(() => { })
     }, [mounted, selectedProducts.length]) // eslint-disable-line
@@ -107,7 +138,7 @@ const CheckoutClient = () => {
         <div className="crumbs">
             <Link href="/">Главная</Link>
             <span>/</span>
-            <Link href="/cart">Корзина</Link>
+            {quick ? <Link href="/catalog">Каталог</Link> : <Link href="/cart">Корзина</Link>}
             <span>/</span>
             <span>Оформление</span>
         </div>
@@ -116,6 +147,8 @@ const CheckoutClient = () => {
     const submit = async (e) => {
         e.preventDefault()
         setMsg('')
+        if (sending) return
+        if (payable === null) { setMsg(dolyami.error ? 'Не удалось рассчитать стоимость Долями. Нажмите «Повторить расчёт»' : 'Считаем стоимость — секунду'); return }
         if (!form.name.trim()) { setMsg('Укажите имя'); return }
         if (form.phone.replace(/\D/g, '').length < 11) { setMsg('Укажите телефон полностью'); return }
         if (form.delivery !== 'pickup' && !form.addr.trim()) { setMsg('Укажите адрес доставки'); return }
@@ -139,8 +172,14 @@ const CheckoutClient = () => {
         setSending(true)
         try {
             const fresh = await refreshPrices()
-            if (fresh.problems.length) { setMsg('Часть товаров недоступна — уберите её из заказа'); return }
+            if (quick && fresh.failed?.length) { setMsg('Не удалось проверить наличие товара. Попробуйте ещё раз'); return }
+            if (fresh.problems.length) { setMsg(quick ? 'Этот вариант уже недоступен — выберите другой в каталоге' : 'Часть товаров недоступна — уберите её из заказа'); return }
             if (fresh.changes.length) { setMsg('Цены на товары обновились. Проверьте итог и подтвердите заказ ещё раз'); return }
+            if (payingDolyami) {
+                const now = await dolyami.refresh()
+                if (now === null) { setMsg('Не удалось рассчитать стоимость Долями. Попробуйте ещё раз'); return }
+                if (now !== goods) { setMsg('Стоимость Долями обновилась. Проверьте итог и подтвердите заказ ещё раз'); return }
+            }
             const items = lines.map(l => {
                 const label = lineLabel(l)
                 return `${cleanTitle(l.product?.title)}${label ? ` (${label})` : ''} — ${l.count} × ${rub(linePrice(l))} = ${rub(linePrice(l) * l.count)}`
@@ -153,21 +192,24 @@ const CheckoutClient = () => {
                 ['Email', form.email.trim()],
                 ['Получение', dlvText],
                 ['Товары', items.join('\n')],
-                ['Оплата', `${pm.n}${pm.m ? ` (+${pm.m}% к цене наличными)` : ''}${form.pay === 'halva' ? ` · ${rub(halvaMonthly(total))} × 36` : ''}`],
+                ['Оплата', `${pm.n}${payingDolyami ? ` · ${rub(goods)}` : pm.m ? ` (+${pm.m}% к цене наличными)` : ''}${quick ? ' · быстрый заказ' : ''}${payKey === 'halva' ? ` · ${rub(halvaMonthly(total))} × 36` : ''}${pm.online ? (payNow ? ' · онлайн на сайте' : ' · при получении') : ''}`],
                 ['Услуги', chosen.map(x => `${x.n} — ${svcPrice(x, devTotal) ? rub(svcPrice(x, devTotal)) : 'бесплатно'}`).join('\n')],
                 ['Комментарий', form.comment.trim()],
                 ['Промокод', applied ? `${applied.code} (−${rub(promoOff)})` : ''],
                 ['Итого', `${rub(sum)}${dlvNote ? ` ${dlvNote}` : ''}`],
-            ], { name: form.name.trim(), phone: phoneDigits, email: form.email.trim(), consent: form.pd, totalSum: sum, promoCode: applied?.code, address: form.delivery !== 'pickup' ? form.addr.trim() : '', payload: { products, payment: { method: form.pay, label: pm.n }, deltype: form.delivery, services: chosen.map(x => ({ name: x.n, price: svcPrice(x, devTotal) })) } })
+            ], { name: form.name.trim(), phone: phoneDigits, email: form.email.trim(), consent: form.pd, totalSum: sum, promoCode: applied?.code, address: form.delivery !== 'pickup' ? form.addr.trim() : '', payload: { products, payment: { method: payKey, label: pm.n, online: payNow, ...(payingDolyami ? { goodsTotal: goods } : {}) }, deltype: form.delivery, services: chosen.map(x => ({ name: x.n, price: svcPrice(x, devTotal) })) } })
             // goal only after the server accepted the order
             reachMetrikaGoal('order_success', { totalPrice: sum, productsCount: lines.length })
             reachMetrikaGoal('order_created', { totalPrice: sum, productsCount: lines.length })
             ecom.purchase(lead?.number || lead?.id || Date.now(), lines.map(ecomLine))
             reachMetrikaGoal('thank_you_order')
-            clearPromo() // a code is for one order
-            clearAll()
-            clearSvc()
-            setDone(true)
+            if (!quick) { // the quick order did not use the cart: it stays as it was
+                clearPromo() // a code is for one order
+                clearAll()
+                clearSvc()
+            }
+            if (lead?.payUrl) { setDone('redirect'); window.location.href = lead.payUrl; return } // T-Bank's payment page; the buyer comes back to /thank-you
+            setDone(payNow ? 'nopay' : true)
             window.scrollTo(0, 0)
         } catch (err) {
             console.error(err)
@@ -182,12 +224,12 @@ const CheckoutClient = () => {
     if (done) {
         return (
             <>
-                <section className="page-head"><div className="wrap">{crumbs}<h1>Заказ оформлен</h1></div></section>
+                <section className="page-head"><div className="wrap">{crumbs}<h1>{done === 'redirect' ? 'Заказ оформлен' : 'С вами свяжется сотрудник'}</h1></div></section>
                 <div className="wrap page-body">
                     <div className="done">
                         <span className="ok">{CHECK}</span>
-                        <h2>Спасибо! Заказ принят</h2>
-                        <p>Менеджер перезвонит для подтверждения наличия, времени и адреса.</p>
+                        <h2>{done === 'redirect' ? 'Заказ принят — переходим к оплате…' : 'Заявка принята'}</h2>
+                        <p>Сотрудник Whale Store позвонит по указанному номеру, чтобы подтвердить наличие, стоимость и детали получения.{done === 'nopay' ? ' Онлайн-оплата сейчас недоступна — сотрудник подскажет, как оплатить.' : ''}</p>
                         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
                             <Link href="/catalog" className="btn btn-ink">Вернуться в каталог</Link>
                         </div>
@@ -197,14 +239,14 @@ const CheckoutClient = () => {
         )
     }
 
-    if (mounted && !lines.length) {
+    if ((quick || mounted) && !lines.length) {
         return (
             <>
-                <section className="page-head"><div className="wrap">{crumbs}<h1>Корзина</h1></div></section>
+                <section className="page-head"><div className="wrap">{crumbs}<h1>{quick ? 'Оформление заказа' : 'Корзина'}</h1></div></section>
                 <div className="wrap page-body">
                     <div className="empty">
-                        <h3>В корзине пока пусто</h3>
-                        <p>Добавьте товары из каталога, чтобы оформить заказ.</p>
+                        <h3>{quick ? 'Не удалось открыть этот товар' : 'В корзине пока пусто'}</h3>
+                        <p>{quick ? 'Возможно, он закончился. Вернитесь в каталог и выберите доступный вариант.' : 'Добавьте товары из каталога, чтобы оформить заказ.'}</p>
                         <Link href="/catalog" className="btn btn-accent">Перейти в каталог</Link>
                     </div>
                 </div>
@@ -224,6 +266,7 @@ const CheckoutClient = () => {
                     <div className="co-main">
                         <section className="co-sec">
                             <h2><span>1</span>Контакты</h2>
+                            <p className="checkout-contact-note">После оформления с вами свяжется сотрудник, чтобы подтвердить наличие и стоимость.</p>
                             <div className="mf-row">
                                 <label className="field" htmlFor="on">Имя
                                     <input id="on" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Как к вам обращаться" />
@@ -262,19 +305,36 @@ const CheckoutClient = () => {
 
                         <section className="co-sec">
                             <h2><span>3</span>Оплата</h2>
+                            {quick && !hasDolyami && <p className="muted" role="status" style={{ margin: 0, fontSize: 14 }}>Долями сейчас недоступно — выберите другой способ оплаты.</p>}
                             <div className="dlv-opts" role="radiogroup" aria-label="Способ оплаты">
                                 {PAY.map(o => {
-                                    const on = form.pay === o.k
+                                    const on = payKey === o.k
+                                    const tile = o.k === DOLYAMI
+                                        ? (dolyami.total !== null ? dolyamiTile(dolyami.total) : dolyami.error ? 'уточняется' : 'считаем…')
+                                        : payTilePrice(total, o.k)
+                                    const note = PAY_NOTE[o.k] || [o.m ? `+${o.m}% к цене наличными` : '', payWhere(o)].filter(Boolean).join(' · ')
                                     return (
                                         <button key={o.k} type="button" className={`dopt${on ? ' on' : ''}`} role="radio" aria-checked={on} onClick={() => setForm({ ...form, pay: o.k })}>
                                             <b>{o.n}</b>
-                                            <small>{o.m ? `+${o.m}% к цене наличными` : 'цена без наценки'}</small>
-                                            <span>{o.k === 'halva' ? `${rub(halvaMonthly(total))} × 36` : rub(payPrice(total, o.k))}</span>
+                                            <small>{note}</small>
+                                            <span>{tile}</span>
                                         </button>
                                     )
                                 })}
                             </div>
-                            {form.pay === 'halva' && <p className="muted" style={{ margin: 0, fontSize: 14 }}>Рассрочка 0-0-36 без первого взноса. Цена в рассрочку — как при оплате картой.</p>}
+                            {payingDolyami && dolyami.error && <button type="button" className="link-u" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => dolyami.refresh()}>Повторить расчёт стоимости</button>}
+                            {payKey === 'halva' && <p className="muted" style={{ margin: 0, fontSize: 14 }}>Рассрочка 0-0-36 без первого взноса. Цена в рассрочку — как при оплате картой.</p>}
+                            {pm.online === 'option' && (
+                                <div className="dlv-opts" role="radiogroup" aria-label="Когда оплатить">
+                                    {[[true, 'Онлайн сейчас', 'на защищённой странице Т-Банка'], [false, 'При получении', 'в магазине или курьеру']].map(([v, t, sub]) => (
+                                        <button key={t} type="button" className={`dopt${form.online === v ? ' on' : ''}`} role="radio" aria-checked={form.online === v} onClick={() => setForm({ ...form, online: v })}>
+                                            <b>{t}</b>
+                                            <small>{sub}</small>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {payingDolyami && <p className="muted" style={{ margin: 0, fontSize: 14 }}>4 платежа раз в 2 недели: первый — сейчас, онлайн на странице Т-Банка.</p>}
                         </section>
 
                         {showServices && (
@@ -303,16 +363,20 @@ const CheckoutClient = () => {
                                         <span className="th">{img && <img src={img.startsWith('http') ? img : `${NEXT_PUBLIC_URL}/${img.replace(/^\//, '')}`} alt="" style={{ mixBlendMode: 'multiply' }} />}</span>
                                         <span className="mid"><b>{cleanTitle(l.product?.title)}</b><small>{lineLabel(l)}{l.count > 1 ? ` · ${l.count} шт.` : ''}</small></span>
                                         <span className="pp">{rub(linePrice(l) * l.count)}</span>
-                                        <button type="button" className="co-rm" onClick={() => removeLine(i)} aria-label={`Убрать из заказа: ${l.product?.title}`} title="Убрать из заказа">{X}</button>
+                                        {!quick && <button type="button" className="co-rm" onClick={() => removeLine(i)} aria-label={`Убрать из заказа: ${l.product?.title}`} title="Убрать из заказа">{X}</button>}
                                     </div>
                                 )
                             })}
                         </div>
-                        <Link href="/cart" className="link-u" style={{ alignSelf: 'flex-start', fontSize: 14 }}>Изменить состав</Link>
+                        {quick
+                            ? <Link href="/catalog" className="link-u" style={{ alignSelf: 'flex-start', fontSize: 14 }}>Выбрать другой товар</Link>
+                            : <Link href="/cart" className="link-u" style={{ alignSelf: 'flex-start', fontSize: 14 }}>Изменить состав</Link>}
                         {priceNote && <span className="fine" role="status" style={{ color: '#B3261E' }}>{priceNote}</span>}
 
                         <div className="sum-row" style={{ color: 'var(--muted)' }}><span>Товары (наличными)</span><span>{rub(total)}</span></div>
-                        {pm.m > 0 && <div className="sum-row" style={{ color: 'var(--muted)' }}><span>{pm.n}: +{pm.m}%</span><span>+{rub(goods - total)}</span></div>}
+                        {payingDolyami
+                            ? <div className="sum-row" style={{ color: 'var(--muted)' }}><span>Цена Долями</span><span>{goods === null ? '—' : rub(goods)}</span></div>
+                            : pm.m > 0 && <div className="sum-row" style={{ color: 'var(--muted)' }}><span>{pm.n}: +{pm.m}%</span><span>+{rub(goods - total)}</span></div>}
                         {promoOff > 0 && <div className="sum-row" style={{ color: 'var(--muted)' }}><span>Промокод {applied?.code}</span><span>−{rub(promoOff)}</span></div>}
                         {chosen.map(x => (
                             <div className="sum-row svc-row" style={{ color: 'var(--muted)' }} key={x.k}>
@@ -324,16 +388,18 @@ const CheckoutClient = () => {
                             </div>
                         ))}
                         <div className="sum-row" style={{ color: 'var(--muted)' }}><span>{d.n}</span><span>{dlvCost(d)}</span></div>
-                        <PromoBox sum={goods} />
+                        {goods !== null && (quick ? <PromoBox sum={goods} local={{ applied: quickPromo, setApplied: setQuickPromo }} /> : <PromoBox sum={goods} />)}
                         <div className="sum-row" style={{ alignItems: 'baseline', borderTop: '1px solid var(--line)', paddingTop: 14 }}>
                             <span>Итого</span>
-                            <span className="sum-total">{rub(payable)}</span>
+                            <span className="sum-total" aria-live="polite">{payable === null ? '—' : rub(payable)}</span>
                         </div>
                         {dlvNote && <span className="fine" style={{ textAlign: 'right' }}>{dlvNote} — не входит в итог</span>}
-                        {form.pay === 'halva' && <span className="fine" style={{ textAlign: 'right' }}>или {rub(halvaMonthly(total))}/мес × 36 с Халвой</span>}
+                        {payKey === 'halva' && <span className="fine" style={{ textAlign: 'right' }}>или {rub(halvaMonthly(total))}/мес × 36 с Халвой</span>}
+                        {payingDolyami && goods !== null && <span className="fine" style={{ textAlign: 'right' }}>{dolyamiTile(goods)} — каждые 2 недели</span>}
                         <p className="price-note" style={{ margin: 0 }}>*Цены указаны с учетом скидки за наличный расчет. Стоимость товара может меняться в течение дня — актуальную информацию уточняйте у менеджеров перед оформлением заказа.</p>
                         <ConsentBox id="pd-order" checked={form.pd} onChange={(v) => setForm({ ...form, pd: v })} />
-                        <button className="btn btn-accent" type="submit" disabled={sending}>{sending ? 'Отправляем…' : 'Подтвердить заказ'}</button>
+                        <button className="btn btn-accent" type="submit" disabled={sending || payable === null}>{sending ? 'Отправляем…' : payNow && payable !== null ? `Оплатить ${rub(payable)}` : 'Подтвердить заказ'}</button>
+                        {payNow && <span className="fine" style={{ textAlign: 'right' }}>После подтверждения откроется страница оплаты Т-Банка{dlvNote ? '. Доставка оплачивается отдельно' : ''}</span>}
                         <span className="fine" role="status" style={{ color: '#B3261E' }}>{msg}</span>
                     </aside>
                 </form>

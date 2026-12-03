@@ -1,3 +1,5 @@
+import { ASUB } from './accessories-data'
+
 // «Разделы и подгруппы» from the admin (ws-b /sections/public): names, order, visibility and tabs of the catalog sections.
 // The site keeps working on the built-in names while the API is not reachable.
 
@@ -16,6 +18,11 @@ const words = (k) => String(k || '').split(/[,;\n]/).map(w => w.trim().toLowerCa
 export const inSubgroup = (p, sub, subs = []) => {
   if (!sub) return true
   if (p.subgroupId) return p.subgroupId === sub.id
+  // a ready-made accessory (trackers, styluses…) has a type, not a subgroup: it goes to the tab with that name
+  if (p._static && p._sub) {
+    const byName = subs.find(s => String(s.name || '').trim().toLowerCase() === (ASUB[p._sub] || '').toLowerCase())
+    if (byName) return byName.id === sub.id
+  }
   const first = subs.find(s => words(s.keywords).some(w => String(p.title || '').toLowerCase().includes(w)))
   return first?.id === sub.id
 }

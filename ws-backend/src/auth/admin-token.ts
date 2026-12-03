@@ -14,8 +14,9 @@ export const adminSecret = (): string => {
   return `${base}-admin`;
 };
 
-export const signAdminToken = (jwt: JwtService, admin: { id: string; username: string; role: string }, expiresIn = '7d') =>
-  jwt.sign({ username: admin.username, sub: admin.id, role: admin.role, kind: ADMIN_TOKEN_KIND }, { secret: adminSecret(), expiresIn });
+// no expiresIn = a token that never expires; it is still checked against the admin row on every request (StaffGuard: must exist and be active)
+export const signAdminToken = (jwt: JwtService, admin: { id: string; username: string; role: string }, expiresIn?: string) =>
+  jwt.sign({ username: admin.username, sub: admin.id, role: admin.role, kind: ADMIN_TOKEN_KIND }, { secret: adminSecret(), ...(expiresIn ? { expiresIn } : {}) });
 
 // throws when the token is not a valid, unexpired admin token
 export const verifyAdminToken = async (jwt: JwtService, token: string): Promise<{ username: string; sub: string; role?: string }> => {

@@ -7,8 +7,12 @@ import { burgundyIphone18Pro, accessoryPhoto } from '@/lib/category-photo'
 import { slimProduct, brandCounts } from '@/lib/slim-product'
 import Hero from './_components/hero'
 import { cheapestOffer } from '@/lib/pricing'
+import { getStaticAcc } from '@/lib/static-acc'
 import { toSlide, pickCarouselProducts, carouselEnabled } from '@/lib/home-carousel'
 import dynamic from 'next/dynamic'
+import { pageMeta } from '@/lib/seo-server'
+import { faqLd, ldJson } from '@/lib/seo'
+import { FAQ_FALLBACK } from '@/lib/faq-default'
 
 const Picker = dynamic(() => import('./_components/picker'))
 const Category = dynamic(() => import('./_components/category'))
@@ -27,6 +31,14 @@ const Trio = dynamic(() => import('./_components/trio'))
 const FAQ = dynamic(() => import('./_components/faq'))
 const MapBlock = dynamic(() => import('./_components/map-block'))
 
+const baseMeta = {
+  title: 'Магазин техники Apple и электроники в Санкт-Петербурге | Whale Store',
+  description: 'Оригинальные iPhone, Samsung, MacBook и AirPods в Санкт-Петербурге: гарантия 1 год, трейд-ин, рассрочка 0-0-36. Самовывоз сегодня на Бухарестской 94к1.',
+}
+
+// the admin «SEO» → «Главная» wins over the template above
+export const generateMetadata = () => pageMeta('home', baseMeta, '/')
+
 const getData = async () => {
   try {
     const [
@@ -37,6 +49,7 @@ const getData = async () => {
       accessoriesRes,
       faqRes,
       homeRes,
+      statics,
       ...photoRes
     ] = await Promise.all([
       axiosClient.get(`/filtr/best-offers`),
@@ -46,6 +59,7 @@ const getData = async () => {
       axiosClient.get('/product/category/slug/aksessuary/1/8').catch(() => ({ data: { data: [] } })),
       axiosClient.get('/settings/public/faq').catch(() => ({ data: [] })), // answers from the admin («FAQ»)
       axiosClient.get('/settings/public/home').catch(() => ({ data: null })), // blocks order and the carousel («Витрина и порядок»)
+      getStaticAcc(), // ready-made accessories (admin «Аксессуары»)
       // real photos for the «Популярные категории» tiles
       ...PHOTO_SLUGS.map(slug => axiosClient.get(`/product/category/slug/${slug}/1/12`).catch(() => ({ data: { data: [] } })))
     ]);
@@ -71,6 +85,7 @@ const getData = async () => {
       banner,
       smartphones,
       accessories,
+      statics,
       faq: Array.isArray(faqRes?.data) ? faqRes.data : [],
       photoLists,
       home,
@@ -84,6 +99,7 @@ const getData = async () => {
       banner: null,
       smartphones: [],
       accessories: [],
+      statics: [],
       faq: [],
       photoLists: {},
       home: null,
@@ -117,7 +133,7 @@ const isSmartphone = (p) => {
 };
 
 const Home = async () => {
-  const { data, blog, banner, smartphones, accessories, faq, photoLists, home, slides } = await getData()
+  const { data, blog, banner, smartphones, accessories, statics, faq, photoLists, home, slides } = await getData()
   const catPhotos = Object.fromEntries(Object.entries(photoLists).map(([k, list]) => [k, photoOf(list)]).filter(([, v]) => v))
   const burgundy = burgundyIphone18Pro(smartphones)
   if (burgundy) catPhotos.smartfony = burgundy // the big tile: iPhone 18 Pro, Burgundy
@@ -168,16 +184,21 @@ const Home = async () => {
     { key: 'halva', node: <HalvaBlock /> },
     { key: 'brands', node: <BrandsBlock brands={brandCounts(smartphones)} /> },
     { key: 'compare', node: <CompareBlock prices={comparePrices} /> },
-    { key: 'acc', node: <AccessoriesBlock products={accessories.slice(0, 4).map(slimProduct)} /> },
+    { key: 'acc', node: <AccessoriesBlock products={accessories.slice(0, 4).map(slimProduct)} statics={statics} /> },
     { key: 'reviews', node: <Review /> },
     { key: 'trio', node: <Trio /> },
     { key: 'faq', node: <FAQ items={faq} /> },
     { key: 'map', node: <MapBlock /> },
   ]
 
+  // FAQPage: exactly the questions the «Частые вопросы» block shows (the admin list, or the built-in one)
+  const shownFaq = faq.filter(x => x && String(x.q || '').trim() && String(x.a || '').trim())
+  const faqMarkup = faqLd(shownFaq.length ? shownFaq : FAQ_FALLBACK)
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "alternateName": "Вэйл Стор",
     "name": "Whale store",
     "url": "https://whalestore.ru",
     "potentialAction": {
@@ -191,8 +212,9 @@ const Home = async () => {
     <div id="app">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }}
       />
+      {faqMarkup && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(faqMarkup) }} />}
       <Hero banner={banner} featured={featured} slides={carouselEnabled(home) ? slides : []} auto={home?.carousel?.auto !== false} />
 
       <div className="wrap stack">

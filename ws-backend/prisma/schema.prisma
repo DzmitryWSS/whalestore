@@ -423,6 +423,7 @@ model Lead {
   // админка: ответственный и комментарии
   assignee String?
   notes    LeadNote[]
+  payments Payment[] // онлайн-оплата заказа (Т-Банк)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -431,6 +432,28 @@ model Lead {
   @@index([status, createdAt])
   @@index([phone])
   @@index([customerId])
+}
+
+// Онлайн-оплата заказа через интернет-эквайринг Т-Банка (карта, СБП, Долями). Одна попытка оплаты = одна строка.
+model Payment {
+  id         String   @id @default(uuid())
+  lead       Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull) // запись об оплате остаётся, даже если заказ удалят
+  leadId     String?
+  provider   String   @default("tbank")
+  method     String // card | qr | dolyami
+  orderId    String // номер заказа, переданный в банк: WS-1234
+  paymentId  String?  @unique // PaymentId Т-Банка; null — платёж не создан (status ERROR)
+  amount     Int // ожидаемая сумма, копейки
+  paidAmount Int? // сумма из уведомления банка, копейки
+  status     String   @default("NEW") // статус Т-Банка: NEW, AUTHORIZED, CONFIRMED, REJECTED, CANCELED, REFUNDED… ; ERROR — Init не прошёл
+  error      String?
+  url        String? // страница оплаты
+  events     Json     @default("[]") // все уведомления банка: [{ status, amount, at }]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([status, createdAt])
 }
 
 // Личный кабинет покупателя (вход по номеру телефона, без SMS) ✅
@@ -625,6 +648,34 @@ model UsedDevice {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Готовые аксессуары сайта (чехлы, стёкла, зарядки, кабели, MagSafe, AirTag…): не товары каталога, а отдельный список,
+// который ведётся в админке («Аксессуары»). Раньше был зашит в код сайта (ws-f/lib/accessories-data.js).
+// slug = id карточки сайта (acc-case-iphone-17-pro): по нему открывается /product/<slug>, он же лежит в корзине и в заказе.
+// Идентификатор варианта в корзине — "<slug>-v"; сервер по нему берёт цену из этой таблицы (lead.service → order-check).
+model StaticAccessory {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  title       String
+  sub         String // тип: case | glass | charger | cable | magsafe | audio | tracker | stylus
+  brand       String   @default("Apple")
+  kind        String   @default("") // вид внутри типа («Clear Case»); список видов — настройка acckinds в админке, пусто = без вида
+  price       Int // цена за наличные, ₽
+  fits        String[] @default([]) // для каких телефонов (ключи вида iphone-17-pro, samsung-galaxy-s25); пусто = ни к одному
+  colorName   String   @default("")
+  colorHex    String   @default("#E6E9EE")
+  isHit       Boolean  @default(false) // плашка «Хит»
+  description String   @default("")
+  photos      Json     @default("[]") // пути файлов в uploads, как у товаров; без фото сайт рисует иллюстрацию типа
+  isActive    Boolean  @default(true) // false = скрыт на сайте, в корзину не добавить, заказ с ним не примется
+  sort        Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sort])
+  @@index([sub])
 }
 
 // Журнал изменений в админке

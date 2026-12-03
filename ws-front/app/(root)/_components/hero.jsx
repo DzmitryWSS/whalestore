@@ -4,6 +4,8 @@ import Link from 'next/link'
 import CustomImage from '@/components/shared/image'
 import { NEXT_PUBLIC_URL } from '@/http/axios'
 import { cheapestOffer, halvaMonthly } from '@/lib/pricing'
+import DolyamiBuyLink from '@/components/shared/dolyami-buy-link'
+import { dolyamiCheckoutHref } from '@/lib/dolyami-checkout'
 import { heroPhoto } from '@/lib/category-photo'
 
 const INTERVAL = 7000
@@ -13,12 +15,13 @@ const fmt = (n) => Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g, ' ')
 const describe = (p) => {
     const vs = p.variants || []
     // same cheapest-offer rule as the product cards (price may sit on the SIM-type rows)
-    const price = cheapestOffer(p)?.price || 0
+    const offer = cheapestOffer(p)
+    const price = offer?.price || 0
     const mems = [...new Set(vs.map(v => v.memory?.name).filter(Boolean))]
     const colors = new Set(vs.map(v => v.color?.name).filter(Boolean)).size
     const colorWord = colors === 1 ? 'цвет' : colors < 5 ? 'цвета' : 'цветов'
     const specs = [...mems, colors ? `${colors} ${colorWord}` : null].filter(Boolean).join(' · ')
-    return { price, specs }
+    return { price, specs, dolyamiHref: offer?.available ? dolyamiCheckoutHref(p, offer.variant, offer.sim) : null }
 }
 
 // the first screen shows the carousel (several products, set in «Витрина и порядок») when there is one; otherwise the single «Баннер на главной» product
@@ -131,6 +134,7 @@ export default function Hero({ banner, featured, slides = [], auto = true }) {
                         </>}
                     </div>
                 </Link>
+                <DolyamiBuyLink href={slide ? slide.dolyamiHref : info?.dolyamiHref} title={shown?.title} className="card-dolyami hero-dolyami" />
                 {count > 1 && (
                     <div className="hero-ctl">
                         <div className="caro-pg" role="group" aria-label="Слайды">

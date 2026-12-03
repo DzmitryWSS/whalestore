@@ -6,10 +6,13 @@ import { printDoc, DOC_TITLES } from "@/components/admin/order-docs"
 
 const stName = (o) => (o.canceled ? "Отменён" : o.stepName)
 const stKind = (o) => (o.canceled ? "bad" : o.step >= 4 ? "ok" : o.step === 0 ? "warn" : "acc")
+// online payment (T-Bank), table Payment
+const payKind = (s) => (s === "CONFIRMED" ? "ok" : ["NEW", "FORM_SHOWED", "AUTHORIZED"].includes(s) ? "warn" : "bad")
+const PAY_METHOD = { card: "Картой", qr: "СБП", dolyami: "Долями" }
 
 export default function Orders() {
-  const [st, setSt] = useState("")
-  const { data, loading, reload } = useFetch(`/crm/orders${st ? `?status=${encodeURIComponent(st)}` : ""}`)
+  const [st, setSt] = useState("") // "" | step name | "paid" (оплачены онлайн)
+  const { data, loading, reload } = useFetch(`/crm/orders${st === "paid" ? "?pay=paid" : st ? `?status=${encodeURIComponent(st)}` : ""}`)
   const { data: all } = useFetch("/crm/orders")
   const [open, setOpen] = useState(null)
   const [o, setO] = useState(null)
@@ -27,6 +30,7 @@ export default function Orders() {
 
   const counts = {}
   all?.forEach(x => { const k = stName(x); counts[k] = (counts[k] || 0) + 1 })
+  const paidCount = all?.filter(x => x.payments?.some(p => p.status === "CONFIRMED")).length || 0
 
   // line edits are kept locally and saved on "Сохранить состав"
   const [lines, setLines] = useState([])
@@ -41,6 +45,7 @@ export default function Orders() {
       <div className="tabs" role="group" aria-label="Статус">
         <button onClick={() => setSt("")} aria-pressed={st === ""}>Все {all?.length ?? 0}</button>
         {OST.map(s => <button key={s} onClick={() => setSt(s)} aria-pressed={st === s}>{s} {counts[s] || 0}</button>)}
+        <button onClick={() => setSt("paid")} aria-pressed={st === "paid"}>Оплачены онлайн {paidCount}</button>
       </div>
 
       {loading && !data ? <Loading /> : (
@@ -52,7 +57,7 @@ export default function Orders() {
                 <td><b>{x.n}</b><br /><span className="hint">{fmtDT(x.createdAt)}</span></td>
                 <td>{x.name || "—"}<br /><span className="hint">{x.phone}</span></td>
                 <td style={{ maxWidth: 320 }}>{x.items}</td>
-                <td data-l="Получение">{x.dlv}<br /><span className="hint">{x.pay}</span></td>
+                <td data-l="Получение">{x.dlv}<br /><span className="hint">{x.pay}</span>{x.payments?.[0] && <><br /><Pill kind={payKind(x.payments[0].status)}>{x.payments[0].label}</Pill></>}</td>
                 <td className="num" data-l="Сумма"><b>{rub(x.total)}</b></td>
                 <td><Pill kind={stKind(x)}>{stName(x)}</Pill></td>
               </tr>
@@ -77,6 +82,23 @@ export default function Orders() {
                   <Field label="Телефон"><input className="in" key={o.id + "p" + o.phone} defaultValue={o.phone} onBlur={(e) => e.target.value !== o.phone && patch({ phone: e.target.value })} placeholder="+7…" /></Field>
                 </div>
               </Card>
+
+              {o.payments?.length > 0 && (
+                <Card title="Онлайн-оплата (Т-Банк)">
+                  {o.payments.map(p => (
+                    <div key={p.id} style={{ display: "grid", gap: 6, paddingBottom: 10 }}>
+                      <Row between>
+                        <span><Pill kind={payKind(p.status)}>{p.label}</Pill> <span className="hint">{PAY_METHOD[p.method] || p.method} · {fmtDT(p.createdAt)}</span></span>
+                        <b>{p.paid != null ? rub(p.paid) : rub(p.amount)}</b>
+                      </Row>
+                      {p.paid != null && p.paid !== p.amount && <span className="hint" style={{ color: "#B3261E" }}>Ожидалось {rub(p.amount)}, банк сообщил {rub(p.paid)}</span>}
+                      {p.paymentId && <span className="hint">PaymentId: {p.paymentId}</span>}
+                      {p.error && <span className="hint" style={{ color: "#B3261E" }}>{p.error}</span>}
+                      {p.events.length > 0 && <span className="hint">{p.events.map(e => `${fmtDT(e.at)} — ${e.label}`).join(" · ")}</span>}
+                    </div>
+                  ))}
+                </Card>
+              )}
 
               <Card title="Товары" right={<button className="btn sm" onClick={() => setLines(ls => [...ls, { name: "", qty: 1, price: 0, imei: "" }])}>+ Позиция</button>}>
                 <div className="tbl-w"><table className="ol">

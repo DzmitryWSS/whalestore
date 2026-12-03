@@ -4,6 +4,7 @@ const db = new Map<string, DbVariant>([
   ['v1', { id: 'v1', productId: 7, price: 100000, simTypes: [{ id: 's1', price: 90000 }, { id: 's2', price: 0 }] }],
   ['v0', { id: 'v0', productId: 7, price: 0, simTypes: [{ id: 's0', price: 0 }] }],
 ]);
+const statics = new Map<string, number>([['acc-glass-iphone-17-v', 990]]);
 const line = (o: any) => ({ count: 1, product: { id: 7 }, selectedVariant: { id: 'v1' }, ...o });
 
 describe('order-check', () => {
@@ -21,18 +22,18 @@ describe('order-check', () => {
   });
 
   it('prices static accessories from the server table, ignoring the claimed price', () => {
-    expect(priceLine({ count: 1, product: { id: 'acc-glass-iphone-17' }, selectedVariant: { id: 'acc-glass-iphone-17-v', price: 1 } }, db).price).toBe(990);
+    expect(priceLine({ count: 1, product: { id: 'acc-glass-iphone-17' }, selectedVariant: { id: 'acc-glass-iphone-17-v', price: 1 } }, db, statics).price).toBe(990);
   });
 
   it('rejects what it cannot price: unknown id, zero price, other product, bad count', () => {
-    expect(() => priceLine(line({ selectedVariant: { id: 'acc-fake-v', price: 1 } }), db)).toThrow();
+    expect(() => priceLine(line({ selectedVariant: { id: 'acc-fake-v', price: 1 } }), db, statics)).toThrow();
     expect(() => priceLine(line({ selectedVariant: { id: 'v0' } }), db)).toThrow(); // no price at all
     expect(() => priceLine(line({ selectedVariant: { id: 'v0' }, selectedSimtype: { id: 's0', price: 5 } }), db)).toThrow();
     expect(() => priceLine(line({ product: { id: 8 } }), db)).toThrow(); // variant belongs to product 7
     expect(() => priceLine(line({ count: 0 }), db)).toThrow();
     expect(() => priceLine(line({ count: 1000 }), db)).toThrow();
     expect(() => priceLine(line({ count: undefined }), db)).toThrow();
-    expect(() => priceLine(line({ selectedVariant: { id: 'constructor' } }), db)).toThrow(); // prototype keys are not static ids
+    expect(() => priceLine(line({ selectedVariant: { id: 'constructor' } }), db, statics)).toThrow(); // prototype keys are not static ids
   });
 
   it('unknown payment method falls back to cash', () => {
