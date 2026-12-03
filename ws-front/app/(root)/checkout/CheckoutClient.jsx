@@ -59,7 +59,7 @@ const PAY_NOTE = {
     [DOLYAMI]: 'Оформление онлайн',
 }
 
-// quickLine (from page.jsx) = «Купить долями онлайн сейчас»: one item, «Долями» chosen; the cart, its services and promo code stay as they are.
+// quickLine (from page.jsx) = «Купить долями»: one item, «Долями» chosen; the cart, its services and promo code stay as they are.
 // null = the link's item could not be opened.
 const CheckoutClient = ({ quickLine }) => {
     const quick = quickLine !== undefined

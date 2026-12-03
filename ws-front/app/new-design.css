@@ -1534,7 +1534,7 @@ html:has(#drawer:not([hidden])) .chat-wrap,html:has(#drawer:not([hidden])) .chat
 .kind-t[aria-pressed=true] small{color:inherit;opacity:.7}
 @media (max-width:860px){.kind-tiles{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}.kind-t{flex:none}}
 
-/* «Купить долями онлайн сейчас» under the Halva line of a card / the hero slide (components/shared/dolyami-buy-link.jsx) */
+/* «Купить долями» under the Halva line of a card / the hero slide (components/shared/dolyami-buy-link.jsx) */
 .card-dolyami{display:inline-flex;align-items:center;align-self:flex-start;max-width:100%;min-height:36px;margin-top:6px;padding:5px 10px;border-radius:12px;background:var(--accent-soft);color:var(--accent-ink);font-size:13px;font-weight:600;line-height:1.3;text-decoration:none;position:relative;z-index:2}
 .card-dolyami:hover{text-decoration:underline}
 .hero-dolyami{margin:4px 24px 0}

@@ -38,7 +38,7 @@ export const toSlide = (p) => {
     slug: p.slug,
     price: offer.price,
     monthly: halvaMonthly(offer.price),
-    dolyamiHref: dolyamiCheckoutHref(p, v, offer.sim), // «Купить долями онлайн сейчас» for the variant on the slide
+    dolyamiHref: dolyamiCheckoutHref(p, v, offer.sim), // «Купить долями» for the variant on the slide
     photo: photo.path,
     color: v.color?.name || '',
     href: `/product/${p.slug}?variant=${encodeURIComponent(v.id)}${sim ? `&sim=${encodeURIComponent(sim)}` : ''}`,

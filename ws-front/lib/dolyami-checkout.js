@@ -1,8 +1,8 @@
-// «Купить долями онлайн сейчас»: a link from a card / the product page to a one-item checkout with «Долями» chosen.
+// «Купить долями»: a link from a card / the product page to a one-item checkout with «Долями» chosen.
 // The ordinary cart is not touched: the checkout reads the item from the URL (app/(root)/checkout/page.jsx).
 import { DOLYAMI } from './pricing.js'
 
-export const DOLYAMI_BUY_LABEL = 'Купить долями онлайн сейчас'
+export const DOLYAMI_BUY_LABEL = 'Купить долями'
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0 }
 

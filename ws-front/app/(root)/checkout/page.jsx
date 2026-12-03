@@ -11,7 +11,7 @@ const baseMeta = {
     robots: { index: false, follow: false },
 }
 
-// ?pay=dolyami&product=<slug>&variant=<id>[&sim=<id>] — «Купить долями онлайн сейчас»: one item, the cart is not used.
+// ?pay=dolyami&product=<slug>&variant=<id>[&sim=<id>] — «Купить долями»: one item, the cart is not used.
 // Without product = the ordinary checkout of the cart (?pay only preselects the method).
 const page = async ({ searchParams }) => {
     const { pay, product, variant, sim } = (await searchParams) || {}

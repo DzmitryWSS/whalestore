@@ -1,5 +1,5 @@
 "use client"
-// «Купить долями онлайн сейчас» under the price of a card / the hero slide. Hidden when «Долями» is switched off in the admin
+// «Купить долями» under the price of a card / the hero slide. Hidden when «Долями» is switched off in the admin
 // or the item cannot be bought now (no link — see lib/dolyami-checkout.js).
 import Link from 'next/link'
 import { DOLYAMI_BUY_LABEL } from '@/lib/dolyami-checkout'
