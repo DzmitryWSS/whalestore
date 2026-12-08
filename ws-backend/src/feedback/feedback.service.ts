@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma.service';
 import { LeadService } from 'src/lead/lead.service';
 import { ModerateDto, QuestionDto, ReviewDto, WatchDto } from './feedback.dto';
@@ -17,11 +17,21 @@ export class FeedbackService {
     this.hits.set(ip, list);
   }
 
+  // a review or a question is left on a product page: the product must exist, its name is taken from the database
+  // (hand-made requests used to send any «Товар» text straight to the managers)
+  private async product(slug?: string) {
+    const clean = String(slug || '').split('?')[0].trim();
+    const p = clean ? await this.prisma.product.findUnique({ where: { slug: clean }, select: { slug: true, title: true } }) : null;
+    if (!p) throw new BadRequestException('Товар не найден');
+    return p;
+  }
+
   // ---------- отзывы ----------
   async createReview(dto: ReviewDto, ip: string) {
     if (dto.website) return { ok: true };
     this.limit(`rv:${ip}`);
-    await this.prisma.review.create({ data: { productName: dto.productName, productSlug: dto.productSlug || null, author: dto.author, rating: dto.rating, text: dto.text } });
+    const p = await this.product(dto.productSlug);
+    await this.prisma.review.create({ data: { productName: p.title, productSlug: p.slug, author: dto.author, rating: dto.rating, text: dto.text } });
     return { ok: true, message: 'Спасибо! Отзыв появится после проверки.' };
   }
 
@@ -45,9 +55,10 @@ export class FeedbackService {
   async createQuestion(dto: QuestionDto, ip: string) {
     if (dto.website) return { ok: true };
     this.limit(`qa:${ip}`);
-    await this.prisma.question.create({ data: { productName: dto.productName, productSlug: dto.productSlug || null, question: dto.question } });
+    const p = await this.product(dto.productSlug);
+    await this.prisma.question.create({ data: { productName: p.title, productSlug: p.slug, question: dto.question } });
     // менеджерам в Telegram — как заявка «Вопрос о товаре»
-    await this.leads.create({ type: 'QA', name: dto.name, phone: dto.phone, consent: !!dto.phone, rows: [{ k: 'Товар', v: dto.productName }, { k: 'Вопрос', v: dto.question }, ...(dto.name ? [{ k: 'Имя', v: dto.name }] : []), ...(dto.phone ? [{ k: 'Телефон', v: dto.phone }] : [])] } as any, ip).catch(() => undefined);
+    await this.leads.create({ type: 'QA', name: dto.name, phone: dto.phone, consent: !!dto.phone, rows: [{ k: 'Товар', v: p.title }, { k: 'Страница', v: `/product/${p.slug}` }, { k: 'Вопрос', v: dto.question }, ...(dto.name ? [{ k: 'Имя', v: dto.name }] : []), ...(dto.phone ? [{ k: 'Телефон', v: dto.phone }] : [])] } as any, ip).catch(() => undefined);
     return { ok: true, message: 'Спасибо! Ответим в ближайшее время.' };
   }
 

@@ -5,6 +5,8 @@ import { StaffGuard } from 'src/staff/staff.guard';
 import { ModerateDto, QuestionDto, ReviewDto, WatchDto, WatchPatchDto } from './feedback.dto';
 import { FeedbackService } from './feedback.service';
 import { clientIp } from 'src/common/client-ip';
+import { PublicInputGuard } from 'src/common/public-input';
+import { RateLimit, RateLimitGuard } from 'src/common/rate-limit';
 
 const ipOf = (req: any) => clientIp(req);
 
@@ -13,7 +15,8 @@ export class ReviewController {
   constructor(private f: FeedbackService) { }
 
   @Get() published(@Query('slug') slug?: string, @Query('limit') limit?: string) { return this.f.publishedReviews(slug, +limit || 20); }
-  @Post() create(@Body() dto: ReviewDto, @Req() req: any) { return this.f.createReview(dto, ipOf(req)); }
+  @Post() @UseGuards(PublicInputGuard, RateLimitGuard) @RateLimit({ name: 'review-ip', limit: 3, windowSec: 600, by: 'ip' })
+  create(@Body() dto: ReviewDto, @Req() req: any) { return this.f.createReview(dto, ipOf(req)); }
 
   @Get('admin/all') @UseGuards(StaffGuard) @Section('reviews', 'Отзывы и вопросы')
   all(@Query('status') status?: string) { return this.f.reviews(status); }
@@ -30,7 +33,8 @@ export class QuestionController {
   constructor(private f: FeedbackService) { }
 
   @Get() published(@Query('slug') slug?: string, @Query('limit') limit?: string) { return this.f.publishedQuestions(slug, +limit || 20); }
-  @Post() create(@Body() dto: QuestionDto, @Req() req: any) { return this.f.createQuestion(dto, ipOf(req)); }
+  @Post() @UseGuards(PublicInputGuard, RateLimitGuard) @RateLimit({ name: 'question-ip', limit: 3, windowSec: 600, by: 'ip' })
+  create(@Body() dto: QuestionDto, @Req() req: any) { return this.f.createQuestion(dto, ipOf(req)); }
 
   @Get('admin/all') @UseGuards(StaffGuard) @Section('reviews', 'Отзывы и вопросы')
   all(@Query('status') status?: string) { return this.f.questions(status); }
@@ -46,7 +50,8 @@ export class QuestionController {
 export class WatchController {
   constructor(private f: FeedbackService) { }
 
-  @Post() create(@Body() dto: WatchDto, @Req() req: any) { return this.f.createWatch(dto, ipOf(req)); }
+  @Post() @UseGuards(PublicInputGuard, RateLimitGuard) @RateLimit({ name: 'watch-ip', limit: 10, windowSec: 600, by: 'ip' })
+  create(@Body() dto: WatchDto, @Req() req: any) { return this.f.createWatch(dto, ipOf(req)); }
 
   @Get() @UseGuards(StaffGuard) @Section('watch', 'Ждут товар')
   list(@Query('done') done?: string) { return this.f.watches(done); }

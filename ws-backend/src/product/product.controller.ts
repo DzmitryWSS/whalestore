@@ -8,6 +8,7 @@ import { OrderService } from 'src/bot/bot.service';
 import { StaffGuard } from 'src/staff/staff.guard';
 import { Section } from 'src/staff/staff.decorators';
 import { RateLimit, RateLimitGuard } from 'src/common/rate-limit';
+import { PublicInputGuard } from 'src/common/public-input';
 import { MANY_FILES } from 'src/file/upload-limits';
 
 @Controller('product')
@@ -30,7 +31,7 @@ export class ProductController {
     return this.productService.create(createProductDto, files);
   }
 
-  @UseGuards(RateLimitGuard)
+  @UseGuards(PublicInputGuard, RateLimitGuard)
   @RateLimit({ name: 'product-forms-ip', limit: 10, windowSec: 600, by: 'ip' })
   @Post("help")
   async sendHelp(@Body() dto: HelpDto) {
@@ -38,7 +39,7 @@ export class ProductController {
     return { message: 'Заявка успешно отправлена' };
   }
 
-  @UseGuards(RateLimitGuard)
+  @UseGuards(PublicInputGuard, RateLimitGuard)
   @RateLimit({ name: 'product-forms-ip', limit: 10, windowSec: 600, by: 'ip' })
   @Post('trade-in-request')
   async sendTradeInRequest(
@@ -47,7 +48,7 @@ export class ProductController {
     return this.productService.sendTradeInRequest(data);
   }
 
-  @UseGuards(RateLimitGuard)
+  @UseGuards(PublicInputGuard, RateLimitGuard)
   @RateLimit({ name: 'product-forms-ip', limit: 10, windowSec: 600, by: 'ip' })
   @Post('course-picker')
   async sendCoursePicker(@Req() req: Request) {
@@ -66,7 +67,7 @@ export class ProductController {
   }
 
   // POST /product/repair-request
-  @UseGuards(RateLimitGuard)
+  @UseGuards(PublicInputGuard, RateLimitGuard)
   @RateLimit({ name: 'product-forms-ip', limit: 10, windowSec: 600, by: 'ip' })
   @Post('repair-request')
   @HttpCode(HttpStatus.OK)

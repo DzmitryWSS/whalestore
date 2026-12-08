@@ -26,6 +26,9 @@ export class CrmController {
   @Post('leads/:id/notes') @Section('leads', 'Заявки')
   leadNote(@Param('id') id: string, @Body() dto: NoteDto, @Req() req: any) { return this.crm.addNote(id, dto.text, who(req)); }
 
+  @Post('leads/:id/resend') @Section('leads', 'Заявки')
+  resendLead(@Param('id') id: string) { return this.crm.resend(id).then(() => this.crm.lead(id)); }
+
   @Post('leads/:id/to-order') @Section('leads', 'Заявки')
   toOrder(@Param('id') id: string, @Req() req: any) { return this.crm.leadToOrder(id, who(req)); }
 
@@ -35,6 +38,9 @@ export class CrmController {
 
   @Get('orders/:id') @Section('orders', 'Заказы')
   order(@Param('id') id: string) { return this.crm.order(id); }
+
+  @Post('orders/:id/resend') @Section('orders', 'Заказы')
+  resendOrder(@Param('id') id: string) { return this.crm.order(id).then(() => this.crm.resend(id)).then(() => this.crm.order(id)); }
 
   @Patch('orders/:id') @Section('orders', 'Заказы')
   patchOrder(@Param('id') id: string, @Body() dto: OrderPatchDto, @Req() req: any) { return this.crm.patchOrder(id, dto, who(req)); }

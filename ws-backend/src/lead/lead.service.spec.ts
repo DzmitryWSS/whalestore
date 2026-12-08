@@ -260,3 +260,51 @@ describe('LeadService.chat — what the managers get about a visitor (there is n
     expect(text.endsWith('</i>')).toBe(true);
   });
 });
+
+describe('LeadService.retryFailed — leads Telegram did not take are sent again', () => {
+  const make = (failing: string[], err = 'EFATAL: Error: Client network socket disconnected before secure TLS connection was established') => {
+    const { svc, prisma } = setup();
+    const tg: any = (svc as any).tg;
+    prisma.lead.findMany = jest.fn(async () => failing.map(id => ({ id })));
+    prisma.lead.findUnique = jest.fn(async ({ where }: any) => ({ id: where.id, number: 1, type: 'HELP', rows: [], totalSum: null }));
+    return { svc, prisma, tg, err };
+  };
+
+  it('sends every failed lead of the last 48 hours, oldest first', async () => {
+    const { svc, prisma, tg } = make(['A', 'B', 'C']);
+    await expect(svc.retryFailed(Date.parse('2026-12-08T12:00:00Z'))).resolves.toEqual({ sent: 3, failed: 0 });
+    expect(tg.send).toHaveBeenCalledTimes(3);
+    const q = prisma.lead.findMany.mock.calls[0][0];
+    expect(q.where.tgStatus).toBe('FAILED');
+    expect(q.where.createdAt.gte.toISOString()).toBe('2026-12-06T12:00:00.000Z');
+    expect(q.orderBy).toEqual({ createdAt: 'asc' });
+    expect(prisma.lead.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ tgStatus: 'SENT' }) }));
+  });
+
+  it('stops at the first network error: Telegram is still unreachable', async () => {
+    const { svc, tg, err } = make(['A', 'B', 'C']);
+    tg.send.mockRejectedValue(new Error(err));
+    await expect(svc.retryFailed()).resolves.toEqual({ sent: 0, failed: 1 });
+    expect(tg.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a message Telegram refuses itself does not block the others and is given up after a few rounds', async () => {
+    const { svc, tg } = make(['BAD', 'OK']);
+    tg.send.mockImplementation(async (id: string) => { if (id === 'BAD') throw new Error('ETELEGRAM: 400 Bad Request: message is too long'); return { message_id: 5 }; });
+    await expect(svc.retryFailed()).resolves.toEqual({ sent: 1, failed: 1 });
+    for (let i = 0; i < 20; i++) await svc.retryFailed();
+    expect(tg.send.mock.calls.filter(([id]: any) => id === 'BAD').length).toBe(LeadService.RETRY_MAX_TRIES);
+  });
+
+  it('one lead is never posted twice at the same time', async () => {
+    const { svc, tg } = make([]);
+    let release: () => void = () => undefined;
+    tg.send.mockImplementationOnce(() => new Promise(res => { release = () => res({ message_id: 1 }); }));
+    const first = svc.dispatch('A');
+    await new Promise(r => setImmediate(r));
+    await expect(svc.dispatch('A')).resolves.toEqual({ ok: false, error: 'Уже отправляется' });
+    release();
+    await expect(first).resolves.toEqual({ ok: true });
+    expect(tg.send).toHaveBeenCalledTimes(1);
+  });
+});

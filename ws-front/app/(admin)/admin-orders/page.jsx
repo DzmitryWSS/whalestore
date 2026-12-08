@@ -35,6 +35,7 @@ export default function Orders() {
   // line edits are kept locally and saved on "Сохранить состав"
   const [lines, setLines] = useState([])
   useEffect(() => { if (o) setLines(o.lines.map(l => ({ ...l }))) }, [o?.id, o?.total])
+  const resend = () => save(() => api.post(`/crm/orders/${open}/resend`), "Отправлено в Telegram").then(r => { setO(r.data); reload() }).catch(() => { })
   const patch = (body, msg) => save(() => api.patch(`/crm/orders/${open}`, body), msg).then(r => { setO(r.data); reload() }).catch(() => { })
   const setLine = (i, k, v) => setLines(ls => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)))
   const total = lines.reduce((a, l) => a + (+l.price || 0) * (+l.qty || 1), 0)
@@ -75,6 +76,7 @@ export default function Orders() {
                   <div><b style={{ fontSize: 17 }}>{o.name}</b><div className="hint">{o.phone} · {fmtDT(o.createdAt)}</div></div>
                   <Row><TelA phone={o.phone} /><WaA phone={o.phone} /></Row>
                 </Row>
+                {o.tgStatus === "FAILED" && <Row between><p className="hint" style={{ color: "var(--bad)", margin: 0 }}>В Telegram не отправилось — заказ сохранён здесь. Сервер сам повторит отправку в течение 48 часов.</p><button className="btn" onClick={resend}>Отправить ещё раз</button></Row>}
                 <div className="grid2">
                   <Field label="Статус"><Select value={stName(o)} options={OST} onChange={(v) => v === "Отменён" ? patch({ canceled: true }) : patch({ canceled: false, step: OST.indexOf(v) })} /></Field>
                   <Field label="Оплата"><Select value={o.pay} options={[...new Set([...pay, o.pay])]} onChange={(v) => patch({ pay: v })} /></Field>

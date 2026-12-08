@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from 'src/prisma.service';
 import { ChatMessageDto, CreateLeadDto, UpdateLeadStatusDto } from './dto/create-lead.dto';
 import { LeadTelegramService } from './lead-telegram.service';
@@ -22,10 +22,59 @@ const PAY_STATUS: Record<string, string> = {
 const PAY_ROW = 'Онлайн-оплата';
 const orderNo = (n: number) => `WS-${1000 + n}`;
 
+// the server could not reach Telegram at all (as opposed to Telegram refusing this one message)
+export const isNetworkError = (e?: string) => /EFATAL|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ENETUNREACH|socket|TLS|timeout/i.test(e || '');
+
 @Injectable()
-export class LeadService {
+export class LeadService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(LeadService.name);
   private hits = new Map<string, number[]>();
+
+  // ---- leads Telegram did not take (network down, Telegram blocked for a while): sent again automatically ----
+  static readonly RETRY_EVERY_MS = 5 * 60_000;
+  static readonly RETRY_WINDOW_MS = 48 * 3600_000; // older failures are left to the «Отправить ещё раз» button
+  static readonly RETRY_MAX_TRIES = 12;            // per lead, per process: a message Telegram refuses itself is not retried forever
+  private retryTimer?: NodeJS.Timeout;
+  private retrying = false;
+  private tries = new Map<string, number>();
+  private sending = new Set<string>(); // a lead is never posted twice at once (auto retry + the button + the form)
+
+  onModuleInit() {
+    if (process.env.JEST_WORKER_ID || process.env.TG_RETRY === 'off') return;
+    this.retryTimer = setInterval(() => this.retryFailed().catch(e => this.logger.error(`retry: ${e?.message}`)), LeadService.RETRY_EVERY_MS);
+    this.retryTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.retryTimer) clearInterval(this.retryTimer);
+  }
+
+  // oldest first; a network error means Telegram is still unreachable: stop and wait for the next round
+  async retryFailed(now = Date.now()) {
+    if (this.retrying) return { sent: 0, failed: 0 };
+    this.retrying = true;
+    let sent = 0, failed = 0;
+    try {
+      const list = await this.prisma.lead.findMany({
+        where: { tgStatus: 'FAILED', createdAt: { gte: new Date(now - LeadService.RETRY_WINDOW_MS) } },
+        orderBy: { createdAt: 'asc' }, take: 20, select: { id: true },
+      });
+      for (const { id } of list) {
+        const n = this.tries.get(id) || 0;
+        if (n >= LeadService.RETRY_MAX_TRIES) continue;
+        this.tries.set(id, n + 1);
+        const r = await this.dispatch(id);
+        if (r.ok) { sent++; this.tries.delete(id); continue; }
+        failed++;
+        if (isNetworkError(r.error)) break;
+      }
+      if (this.tries.size > 5000) this.tries.clear();
+    } finally {
+      this.retrying = false;
+    }
+    if (sent || failed) this.logger.log(`Telegram retry: sent ${sent}, failed ${failed}`);
+    return { sent, failed };
+  }
 
   constructor(private prisma: PrismaService, private tg: LeadTelegramService, private settings: SettingsService, private marketing: MarketingService, private tbank: TbankService) { }
 
@@ -361,23 +410,30 @@ export class LeadService {
     } catch { /* журнал не должен ломать заявку */ }
   }
 
-  async dispatch(id: string) {
+  async dispatch(id: string): Promise<{ ok: boolean; error?: string }> {
     const lead = await this.prisma.lead.findUnique({ where: { id } });
     if (!lead) throw new NotFoundException();
+    if (this.sending.has(id)) return { ok: false, error: 'Уже отправляется' };
+    this.sending.add(id);
     try {
       const o = await this.notifyOpts(lead.type);
       if (o.off) {
         await this.prisma.lead.update({ where: { id }, data: { tgStatus: 'PENDING', tgError: 'Отправка отключена в настройках' } });
-        return;
+        return { ok: false, error: 'Отправка отключена в настройках' };
       }
       const text = this.leadText(lead);
       const msg = await this.tg.send(lead.id, text, o);
       await this.prisma.lead.update({ where: { id }, data: { tgStatus: 'SENT', tgMessageId: msg.message_id, tgSentAt: new Date(), tgError: null } });
       this.logNotify(`${lead.type} ${lead.id.slice(0, 6)}: отправлено`);
+      return { ok: true };
     } catch (e) {
-      this.logger.error(`Lead ${id}: Telegram failed — ${e?.message}`);
-      await this.prisma.lead.update({ where: { id }, data: { tgStatus: 'FAILED', tgError: String(e?.message || e).slice(0, 500) } });
-      this.logNotify(`${lead.type} ${lead.id.slice(0, 6)}: ошибка — ${String(e?.message || e).slice(0, 120)}`);
+      const error = String(e?.message || e);
+      this.logger.error(`Lead ${id}: Telegram failed — ${error}`);
+      await this.prisma.lead.update({ where: { id }, data: { tgStatus: 'FAILED', tgError: error.slice(0, 500) } });
+      this.logNotify(`${lead.type} ${lead.id.slice(0, 6)}: ошибка — ${error.slice(0, 120)}`);
+      return { ok: false, error };
+    } finally {
+      this.sending.delete(id);
     }
   }
 

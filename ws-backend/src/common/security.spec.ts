@@ -141,9 +141,27 @@ describe('rate limits on the HTTP routes', () => {
       }
       expect(svc.lead.create).not.toHaveBeenCalled();
     });
-    it('POST /lead: consent === true goes through, every lead type', async () => {
-      for (const type of ['ORDER', 'TRADE', 'QUICK', 'QA', 'SPECIAL', 'REPAIR', 'HELP', 'PICKER', 'OTHER']) expect((await lead({ type, consent: true })).status).toBe(201);
-      expect(svc.lead.create).toHaveBeenCalledTimes(9);
+    it('POST /lead: consent === true goes through, every lead type a site form sends', async () => {
+      const types = ['ORDER', 'TRADE', 'QUICK', 'SPECIAL', 'REPAIR', 'HELP', 'PICKER', 'OTHER'];
+      for (const [i, type] of types.entries()) expect((await lead({ type, consent: true, phone: `+7999000000${i}` })).status).toBe(201);
+      expect(svc.lead.create).toHaveBeenCalledTimes(8);
+    });
+    it('POST /lead: one phone number is limited, whatever the address', async () => {
+      for (let i = 0; i < 6; i++) expect((await post('/api/lead', `198.51.100.${70 + i}`, { type: 'HELP', consent: true, phone: '+7 999 111-22-33', rows: [] })).status).toBe(201);
+      expect((await post('/api/lead', '198.51.100.90', { type: 'HELP', consent: true, phone: '89991112233', rows: [] })).status).toBe(429);
+    });
+    it('POST /lead: QA and CHAT have their own routes, a hand-made request with them is refused', async () => {
+      for (const type of ['QA', 'CHAT']) expect((await post('/api/lead', '203.0.113.60', { type, consent: true, phone: '+79990000001', rows: [{ k: 'published', v: 'true' }] })).status).toBe(400);
+      expect(svc.lead.create).not.toHaveBeenCalled();
+    });
+    it('POST /lead: XSS / SQL probes are refused, HTML is stripped from the rest', async () => {
+      const bad = ['<img src=x onerror=alert(1)>MARK', '<svg onload=alert(1)>', "';SELECT pg_sleep(4)--", "' OR '1'='1"];
+      for (const v of bad) expect((await post('/api/lead', '203.0.113.61', { type: 'HELP', consent: true, rows: [{ k: 'Комментарий', v }] })).status).toBe(400);
+      expect(svc.lead.create).not.toHaveBeenCalled();
+      expect((await post('/api/lead', '203.0.113.62', { type: 'HELP', consent: true, name: '<b>Иван</b>', rows: [{ k: 'Комментарий', v: 'цена < 50000, <i>срочно</i>' }] })).status).toBe(201);
+      const dto = svc.lead.create.mock.calls[0][0];
+      expect(dto.name).toBe('Иван');
+      expect(dto.rows[0].v).toBe('цена 50000, срочно');
     });
     it('the old public forms refuse a missing or false consent as well', async () => {
       const base = { name: 'Тест', phone: '+79990000000' };

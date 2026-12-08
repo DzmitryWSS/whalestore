@@ -21,6 +21,7 @@ export default function Leads() {
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const patch = (body) => save(() => api.patch(`/crm/leads/${open}`, body)).then(r => { setLead(r.data); reload() })
   const addNote = () => { if (!note.trim()) return; save(() => api.post(`/crm/leads/${open}/notes`, { text: note.trim() })).then(r => { setLead(r.data); setNote("") }) }
+  const resend = () => save(() => api.post(`/crm/leads/${open}/resend`), "Отправлено в Telegram").then(r => { setLead(r.data); reload() }).catch(() => { })
   const toOrder = () => save(() => api.post(`/crm/leads/${open}/to-order`), "Заказ создан").then(() => router.push("/admin-orders")).catch(() => { })
 
   return (
@@ -64,7 +65,7 @@ export default function Leads() {
                   <Row><TelA phone={lead.phone} /><WaA phone={lead.phone} /></Row>
                 </Row>
                 <dl className="kv">{lead.rows.map((r, i) => <div key={i} style={{ display: "contents" }}><dt>{r.k}</dt><dd>{r.v}</dd></div>)}</dl>
-                {lead.tgStatus === "FAILED" && <p className="hint" style={{ color: "var(--bad)" }}>В Telegram не отправилось — заявка сохранена здесь.</p>}
+                {lead.tgStatus === "FAILED" && <Row between><p className="hint" style={{ color: "var(--bad)", margin: 0 }}>В Telegram не отправилось — заявка сохранена здесь. Сервер сам повторит отправку в течение 48 часов.</p><button className="btn" onClick={resend}>Отправить ещё раз</button></Row>}
               </Card>
               {lead.messages?.length > 0 && (
                 <Card title="Переписка в чате">

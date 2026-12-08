@@ -4,6 +4,12 @@ import { ChatMessageDto, CreateLeadDto, UpdateLeadStatusDto } from './dto/create
 import { LeadService } from './lead.service';
 import { clientIp } from 'src/common/client-ip';
 import { safeEqual } from 'src/common/safe-equal';
+import { PublicInputGuard } from 'src/common/public-input';
+import { RateLimit, RateLimitGuard } from 'src/common/rate-limit';
+
+// types a site form may send to POST /lead. QA comes only from POST /question, CHAT only from POST /lead/chat:
+// a hand-made request with type QA used to post a fake «Вопрос о товаре» with any fields straight to Telegram.
+const PUBLIC_LEAD_TYPES = ['ORDER', 'TRADE', 'QUICK', 'SPECIAL', 'REPAIR', 'HELP', 'PICKER', 'OTHER'];
 
 @Controller('lead')
 export class LeadController {
@@ -11,7 +17,10 @@ export class LeadController {
 
   // публично: все формы сайта
   @Post()
+  @UseGuards(PublicInputGuard, RateLimitGuard)
+  @RateLimit({ name: 'lead-ip', limit: 15, windowSec: 600, by: 'ip' }, { name: 'lead-phone', limit: 6, windowSec: 600, by: { body: 'phone' } })
   create(@Body() dto: CreateLeadDto, @Req() req: any) {
+    if (!PUBLIC_LEAD_TYPES.includes(dto.type)) throw new BadRequestException('Неизвестный тип заявки');
     // 152-ФЗ: an order or a request leaves the visitor's personal data with us only with his consent (chat messages have their own route)
     if (dto.consent !== true) throw new BadRequestException('Необходимо согласие на обработку персональных данных');
     const ip = clientIp(req);
@@ -28,6 +37,7 @@ export class LeadController {
   // публично: сообщения чата-консультанта
   @Post('chat')
   @HttpCode(200)
+  @UseGuards(PublicInputGuard)
   chat(@Body() dto: ChatMessageDto, @Req() req: any) {
     const ip = clientIp(req);
     return this.leads.chat(dto, ip);

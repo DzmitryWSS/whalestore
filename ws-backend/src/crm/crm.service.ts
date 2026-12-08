@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { LeadService } from 'src/lead/lead.service';
 import { PrismaService } from 'src/prisma.service';
 import { SettingsService } from 'src/settings/settings.service';
 import { CustomerNoteDto, LeadPatchDto, OrderPatchDto } from './crm.dto';
@@ -14,7 +15,14 @@ const ORDER_INCLUDE = { notes: { orderBy: { createdAt: 'asc' as const } }, payme
 
 @Injectable()
 export class CrmService {
-  constructor(private prisma: PrismaService, private settings: SettingsService) { }
+  constructor(private prisma: PrismaService, private settings: SettingsService, private leadSvc: LeadService) { }
+
+  // «Отправить ещё раз»: the lead / order is posted to the managers' Telegram group again
+  async resend(id: string) {
+    const r = await this.leadSvc.dispatch(id);
+    if (!r.ok) throw new HttpException(`Telegram: ${r.error || 'не отправилось'}`, HttpStatus.BAD_GATEWAY);
+  }
+
 
   // ---------- заявки ----------
   private leadView(l: any) {
@@ -82,7 +90,7 @@ export class CrmService {
       email: l.email, step: l.orderStep, stepName: ORDER_STEPS[l.orderStep] || ORDER_STEPS[0], canceled: l.status === 'CANCELED',
       pay: p.pay || p.payment?.label || 'Наличными', dlv: p.dlv || rowOf(l.rows as any[], 'Получение'), comment: p.comment ?? rowOf(l.rows as any[], 'Комментарий'),
       lines, total, items: lines.map((x: any) => x.name + (x.qty > 1 ? ` × ${x.qty}` : '')).join(' + '),
-      assignee: l.assignee,
+      assignee: l.assignee, tgStatus: l.tgStatus,
       notes: (l.notes || []).map((n: any) => ({ id: n.id, user: n.user, text: n.text, createdAt: n.createdAt })),
       // online payments, newest first (amounts in rubles)
       payments: (l.payments || []).map((x: any) => ({
