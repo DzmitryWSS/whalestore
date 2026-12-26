@@ -1,6 +1,6 @@
 export const pickupPoints = [
     { id: 'bukharest', address: 'Бухарестская, 94к1', metro: 'Проспект Славы', active: true, map: 'https://yandex.ru/maps/2/saint-petersburg/?pt=30.391443,59.861169&z=17&l=map' },
-    { id: 'nevsky', address: 'Невский проспект, д. 150', metro: 'Площадь Восстания', active: true },
+    { id: 'nevsky', address: 'Невский проспект, д. 150', metro: 'Площадь Восстания', active: true, map: 'https://yandex.ru/maps/2/saint-petersburg/?pt=30.372965,59.928298&z=18&l=map' },
 ]
 
 export function selectedPickup(id) {

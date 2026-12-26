@@ -45,7 +45,7 @@ export function PickupBox({ isUsed, telegramProduct }) {
             {!isUsed && <a className="btn btn-white pk-telegram" href={telegramHref} target="_blank" rel="noopener"><Send size={16} aria-hidden="true" />Telegram</a>}
           </div>
         )}
-        <PickupChoice firstAddress={p.address} hours={p.hours} />
+        <PickupChoice />
       </div>
     </aside>
   )

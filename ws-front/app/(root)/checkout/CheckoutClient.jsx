@@ -21,7 +21,7 @@ import usePayConfig from '@/lib/use-pay-config'
 import { refreshCartLines } from '@/lib/refresh-cart'
 import { cleanTitle } from '@/lib/titles'
 
-import PickupSelector from './PickupSelector'
+import PickupSelector from '@/components/shared/store-picker'
 import { selectedPickup, savedPickup, rememberPickup } from '@/lib/pickup-points.mjs'
 
 const WRENCH = (
