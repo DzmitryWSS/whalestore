@@ -1,4 +1,5 @@
 "use client"
+import NevskyMap from './nevsky-map'
 import React from 'react'
 import { HOURS_TEXT } from '@/lib/site-hours'
 
@@ -98,6 +99,7 @@ export default function MapBlock() {
                     </span>
                 </div>
             </div>
+            <NevskyMap />
         </section>
     )
 }

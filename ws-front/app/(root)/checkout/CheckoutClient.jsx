@@ -21,9 +21,9 @@ import usePayConfig from '@/lib/use-pay-config'
 import { refreshCartLines } from '@/lib/refresh-cart'
 import { cleanTitle } from '@/lib/titles'
 
-const PIN = (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" /></svg>
-)
+import PickupSelector from './PickupSelector'
+import { selectedPickup, savedPickup, rememberPickup } from '@/lib/pickup-points.mjs'
+
 const WRENCH = (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.4-.6-.6-2.4z" /></svg>
 )
@@ -33,7 +33,6 @@ const CHECK = (
 const X = (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 )
-const MAPURL = 'https://yandex.ru/maps/2/saint-petersburg/?pt=30.391443,59.861169&z=17&l=map'
 
 function formatPhone(val) {
     const input = val.replace(/\D/g, '')
@@ -82,14 +81,18 @@ const CheckoutClient = ({ quickLine }) => {
     const SVC = useSvcList() // services and delivery ways: the admin's lists («Сервис»), built-in ones until saved
     const DLV = useDlvMap()
     const PAY = usePayConfig() // markups and visibility of payment methods from the admin («Цены и оплата»)
-    useEffect(() => { setMounted(true) }, [])
+    useEffect(() => {
+        const saved = savedPickup()
+        if (saved) setForm(f => ({ ...f, pickupId: saved.id }))
+        setMounted(true)
+    }, [])
     // ?pay=dolyami — the method chosen by a payment tile on the product page
     useEffect(() => {
         const k = new URLSearchParams(window.location.search).get('pay')
         if (k && PAY.some(m => m.k === k)) setForm(f => ({ ...f, pay: k }))
     }, [PAY.map(m => m.k).join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    const [form, setForm] = useState({ name: '', phone: '', email: '', delivery: 'pickup', addr: '', comment: '', pd: false, pay: quick ? DOLYAMI : 'cash', online: true })
+    const [form, setForm] = useState({ name: '', phone: '', email: '', delivery: 'pickup', pickupId: '', addr: '', comment: '', pd: false, pay: quick ? DOLYAMI : 'cash', online: true })
     const [priceNote, setPriceNote] = useState('') // «цены обновились» / «товар недоступен» after the cart was re-priced
     const refreshed = useRef(false)
     const [sending, setSending] = useState(false)
@@ -107,6 +110,7 @@ const CheckoutClient = ({ quickLine }) => {
     const svcList = servicesFor(lines, SVC)
     const chosen = SVC.filter(x => svcSelected[x.k] && (!x.ipad || svcList.includes(x)))
     const svcTotal = chosen.reduce((a, x) => a + svcPrice(x, devTotal), 0)
+    const pickup = form.delivery === 'pickup' ? selectedPickup(form.pickupId) : null
     const d = DLV[form.delivery] || DLV.pickup
     // goods in the chosen payment method (cash price + markup, one formula: lib/pricing.js); services and delivery are not marked up
     const pm = payMethod(payKey)
@@ -151,6 +155,7 @@ const CheckoutClient = ({ quickLine }) => {
         if (payable === null) { setMsg(dolyami.error ? 'Не удалось рассчитать стоимость Долями. Нажмите «Повторить расчёт»' : 'Считаем стоимость — секунду'); return }
         if (!form.name.trim()) { setMsg('Укажите имя'); return }
         if (form.phone.replace(/\D/g, '').length < 11) { setMsg('Укажите телефон полностью'); return }
+        if (form.delivery === 'pickup' && !pickup) { setMsg('Выберите магазин для самовывоза'); return }
         if (form.delivery !== 'pickup' && !form.addr.trim()) { setMsg('Укажите адрес доставки'); return }
         if (!form.pd) { setMsg('Нужно согласие на обработку персональных данных'); return }
 
@@ -185,7 +190,7 @@ const CheckoutClient = ({ quickLine }) => {
                 return `${cleanTitle(l.product?.title)}${label ? ` (${label})` : ''} — ${l.count} × ${rub(linePrice(l))} = ${rub(linePrice(l) * l.count)}`
             })
             const sum = payable
-            const dlvText = form.delivery === 'pickup' ? 'Самовывоз' : `${d.n}: ${form.addr.trim()}`
+            const dlvText = pickup ? `Самовывоз — ${pickup.address}` : `${d.n}: ${form.addr.trim()}`
             const lead = await sendLead('ORDER', [
                 ['Клиент', form.name.trim()],
                 ['Телефон', phoneDigits],
@@ -197,7 +202,7 @@ const CheckoutClient = ({ quickLine }) => {
                 ['Комментарий', form.comment.trim()],
                 ['Промокод', applied ? `${applied.code} (−${rub(promoOff)})` : ''],
                 ['Итого', `${rub(sum)}${dlvNote ? ` ${dlvNote}` : ''}`],
-            ], { name: form.name.trim(), phone: phoneDigits, email: form.email.trim(), consent: form.pd, totalSum: sum, promoCode: applied?.code, address: form.delivery !== 'pickup' ? form.addr.trim() : '', payload: { products, payment: { method: payKey, label: pm.n, online: payNow, ...(payingDolyami ? { goodsTotal: goods } : {}) }, deltype: form.delivery, services: chosen.map(x => ({ name: x.n, price: svcPrice(x, devTotal) })) } })
+            ], { name: form.name.trim(), phone: phoneDigits, email: form.email.trim(), consent: form.pd, totalSum: sum, promoCode: applied?.code, address: pickup ? pickup.address : form.addr.trim(), payload: { products, payment: { method: payKey, label: pm.n, online: payNow, ...(payingDolyami ? { goodsTotal: goods } : {}) }, deltype: form.delivery, ...(pickup && { pickupId: pickup.id, pickupAddress: pickup.address }), services: chosen.map(x => ({ name: x.n, price: svcPrice(x, devTotal) })) } })
             // goal only after the server accepted the order
             reachMetrikaGoal('order_success', { totalPrice: sum, productsCount: lines.length })
             reachMetrikaGoal('order_created', { totalPrice: sum, productsCount: lines.length })
@@ -288,14 +293,17 @@ const CheckoutClient = ({ quickLine }) => {
                                     return (
                                         <button key={k} type="button" className={`dopt${on ? ' on' : ''}`} role="radio" aria-checked={on} onClick={() => setForm({ ...form, delivery: k })}>
                                             <b>{x.n}</b>
-                                            <small>{x.d}</small>
+                                            <small>{k === 'pickup' ? 'Из двух магазинов' : x.d}</small>
                                             <span>{x.tariff ? 'по тарифу' : (x.c ? `${x.from === false ? '' : 'от '}${rub(x.c)}` : '0 ₽')}</span>
                                         </button>
                                     )
                                 })}
                             </div>
                             {form.delivery === 'pickup' ? (
-                                <a className="addr-link dark" href={MAPURL} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14 }}>{PIN}Бухарестская 94к1, м. Проспект Славы — заказ будет готов сегодня</a>
+                                <PickupSelector value={form.pickupId} onChange={pickupId => {
+                                    rememberPickup(pickupId)
+                                    setForm(f => ({ ...f, pickupId }))
+                                }} />
                             ) : (
                                 <label className="field" htmlFor="oa">{form.delivery === 'russia' ? 'Город и адрес или пункт СДЭК' : 'Адрес доставки'}
                                     <input id="oa" value={form.addr} onChange={(e) => setForm({ ...form, addr: e.target.value })} required placeholder={form.delivery === 'russia' ? 'Москва, ПВЗ СДЭК на Тверской 1' : 'Улица, дом, квартира'} />
@@ -387,7 +395,7 @@ const CheckoutClient = ({ quickLine }) => {
                                 </span>
                             </div>
                         ))}
-                        <div className="sum-row" style={{ color: 'var(--muted)' }}><span>{d.n}</span><span>{dlvCost(d)}</span></div>
+                        <div className="sum-row" style={{ color: 'var(--muted)' }}><span>{d.n}{form.delivery === 'pickup' && <><br />{pickup?.address || 'Выберите магазин'}</>}</span><span>{dlvCost(d)}</span></div>
                         {goods !== null && (quick ? <PromoBox sum={goods} local={{ applied: quickPromo, setApplied: setQuickPromo }} /> : <PromoBox sum={goods} />)}
                         <div className="sum-row" style={{ alignItems: 'baseline', borderTop: '1px solid var(--line)', paddingTop: 14 }}>
                             <span>Итого</span>

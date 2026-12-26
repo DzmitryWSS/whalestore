@@ -1,4 +1,5 @@
 "use client"
+import './store-addresses.css'
 import React, { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -35,19 +36,26 @@ const Header = () => {
 
     return (
         <>
-            <div className="topinfo">
+            <div className="topinfo ws-locations">
                 <div className="wrap">
-                    <span style={{ display: 'flex', gap: '6px 24px', flexWrap: 'wrap' }}>
-                    <Link className="addr-link" href="https://yandex.ru/maps/2/saint-petersburg/?pt=30.391443,59.861169&z=17&l=map" target="_blank" rel="noopener" title="Открыть на карте">
+                    <div className="ws-addresses">
+                        <div className="ws-first">
+                            <Link className="addr-link" href="https://yandex.ru/maps/2/saint-petersburg/?pt=30.391443,59.861169&z=17&l=map" target="_blank" rel="noopener" title="Открыть на карте">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" /></svg>
-                        Санкт-Петербург · Бухарестская 94к1 · м. Проспект Славы
+                        <span className="ws-city">Санкт-Петербург · </span>Бухарестская 94к1 · м. Проспект Славы
                     </Link>
-                    <span className="top-hours">{HOURS_TEXT}</span>
-                    </span>
-                    <span style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
+
+                        </div>
+                        <Link className="addr-link ws-new" href="https://yandex.ru/maps/2/saint-petersburg/?text=%D0%A1%D0%B0%D0%BD%D0%BA%D1%82-%D0%9F%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D1%83%D1%80%D0%B3%2C%20%D0%9D%D0%B5%D0%B2%D1%81%D0%BA%D0%B8%D0%B9%20%D0%BF%D1%80%D0%BE%D1%81%D0%BF%D0%B5%D0%BA%D1%82%2C%20150" target="_blank" rel="noopener" title="Открыть на карте">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" /></svg>
+                        Невский проспект, д. 150 · м. Площадь Восстания
+                    </Link>
+                        <span className="top-hours">Оба магазина · {HOURS_TEXT}</span>
+                    </div>
+                    <div className="ws-promos">
                         <span>Купите сейчас — платите потом · Халва 0-0-36</span>
                         <Link className="top-link" href="/delivery">Доставка по СПб и России</Link>
-                    </span>
+                    </div>
                 </div>
             </div>
 

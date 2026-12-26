@@ -5,6 +5,7 @@ import React from 'react'
 import { axiosClient } from '@/http/axios'
 import { burgundyIphone18Pro, accessoryPhoto } from '@/lib/category-photo'
 import { slimProduct, brandCounts } from '@/lib/slim-product'
+import NevskyBanner from './_components/nevsky-banner'
 import Hero from './_components/hero'
 import { cheapestOffer } from '@/lib/pricing'
 import { getStaticAcc } from '@/lib/static-acc'
@@ -215,6 +216,7 @@ const Home = async () => {
         dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }}
       />
       {faqMarkup && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(faqMarkup) }} />}
+      <NevskyBanner />
       <Hero banner={banner} featured={featured} slides={carouselEnabled(home) ? slides : []} auto={home?.carousel?.auto !== false} />
 
       <div className="wrap stack">

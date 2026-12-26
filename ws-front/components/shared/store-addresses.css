@@ -1,0 +1,13 @@
+.topinfo.ws-locations{display:block}
+.ws-locations .wrap{align-items:center}
+.ws-locations .ws-addresses,.ws-locations .ws-promos{display:grid;justify-items:start;gap:4px}
+.ws-locations .ws-promos{justify-items:end}
+.ws-locations .ws-first{display:flex;flex-wrap:wrap;gap:4px 16px}
+.ws-locations .ws-new{color:#bad5ff}
+@media(max-width:970px){
+ .ws-locations .ws-promos,.ws-locations .ws-city{display:none}
+ .ws-locations .wrap{padding-block:7px}
+ .ws-locations .ws-addresses{font-size:clamp(10px,3vw,12px);line-height:1.35}
+}
+
+.ws-locations .top-hours{display:block;color:white}

@@ -1,0 +1,7 @@
+.store-details{min-width:0;font-size:13px;text-align:left}
+.store-details summary{cursor:pointer;color:var(--accent-ink);padding:5px 0}
+.store-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:8px;min-width:0}
+.store-options button{background:white;border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:11px;text-align:left;cursor:pointer;font:inherit;font-size:14px}
+.store-options button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.store-options button span,.store-options small{display:block;color:var(--muted);font-size:12px}
+.store-options small{grid-column:1/-1}
