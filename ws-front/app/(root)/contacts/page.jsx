@@ -1,15 +1,9 @@
 import { StoreContacts } from '@/components/shared/stores-provider'
 import Link from 'next/link'
 import MapBlock from '../_components/map-block'
-import { HOURS_INLINE } from '@/lib/site-hours'
+import { readStores } from '@/lib/store-server'
 import { MAX_URL } from '@/lib/site-links'
 import { pageMeta } from '@/lib/seo-server'
-
-const baseMeta = {
-    title: 'Контакты магазина Whale store в Санкт-Петербурге',
-    description: `Контакты Whale store: Санкт-Петербург, Бухарестская 94к1, м. Проспект Славы, ${HOURS_INLINE}. Телефон +7 (967) 536-89-03, Telegram, WhatsApp.`,
-}
-
 
 const ico = (d) => (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -66,4 +60,11 @@ const page = () => (
 export default page
 
 // the admin «SEO» → «Страницы» wins over the template above
-export const generateMetadata = () => pageMeta('contacts', baseMeta, '/contacts')
+export async function generateMetadata() {
+    const { points, commonHours } = await readStores()
+    const addresses = points.map(p => p.address + ' (м. ' + p.metro + ')').join(' и ')
+    return pageMeta('contacts', {
+        title: 'Контакты магазинов Whale Store в Санкт-Петербурге',
+        description: ['Магазины Whale Store в Санкт-Петербурге', addresses, commonHours, '+7 (967) 536-89-03'].filter(Boolean).join('. '),
+    }, '/contacts')
+}

@@ -1,4 +1,5 @@
 "use client"
+import StoreActions from '@/components/shared/store-actions'
 import NevskyMap from './nevsky-map'
 import React from 'react'
 import { useStores } from '@/components/shared/stores-provider'
@@ -84,6 +85,7 @@ export default function MapBlock() {
                         {!point.active && <small>Самовывоз временно недоступен</small>}
                         <span style={{ userSelect: 'all', fontWeight: 600 }}>+7 (967) 536-89-03</span>
                     </div>
+                    <StoreActions point={point} />
                     <b style={{ fontSize: '15px', marginTop: '4px' }}>Построить маршрут</b>
                     <div className="route-btns">
                         <a className="btn btn-accent" href={yaWalk} target="_blank" rel="noopener noreferrer">

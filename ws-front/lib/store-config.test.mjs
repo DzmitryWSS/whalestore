@@ -27,3 +27,16 @@ test('changed address replaces original map and uses encoded query', () => {
         assert.equal(new URL(url).searchParams.get('text'), 'Санкт-Петербург, Тест & 1')
     }
 })
+
+test('two distinct store records and no stale coordinates or hours', async () => {
+    const { storeSchema, storeRoute } = await import('./store-config.mjs')
+    const { points } = storeConfig({ points: [{ id: 'nevsky', address: 'Новый адрес', hours: 'По выходным' }] })
+    const [first, second] = storeSchema(points, 'https://whalestore.ru', {})
+    assert.notEqual(first['@id'], second['@id'])
+    assert.ok(first.geo.latitude)
+    assert.ok(first.openingHours)
+    assert.equal(second.geo, undefined)
+    assert.equal(second.openingHours, undefined)
+    const route = new URL(storeRoute(points[1], 'pd', true))
+    assert.equal(route.searchParams.get('rtext'), 'Санкт-Петербург, метро Площадь Восстания~Санкт-Петербург, Новый адрес')
+})

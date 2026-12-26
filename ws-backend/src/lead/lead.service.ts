@@ -98,7 +98,7 @@ export class LeadService implements OnModuleInit, OnModuleDestroy {
     // сумму заказа проверяем по ценам из базы: до списания промокода
     const payload: any = { ...((dto.payload as any) || {}) };
     if (isOrder && payload.deltype === 'pickup') {
-      applyPickup(dto, payload, await this.settings.get('stores'));
+      applyPickup(dto, payload, await this.settings.get('stores', null, true));
     }
     const goods = isOrder ? await this.verifyOrderTotal(dto, payload) : null;
 

@@ -1,5 +1,5 @@
 import { pickupPoints } from './pickup-points.mjs'
-import { HOURS_TEXT } from './site-hours.js'
+import { HOURS_TEXT, OPENING_HOURS_SCHEMA } from './site-hours.js'
 
 export function storeConfig(data) {
     const points = pickupPoints.map(base => {
@@ -21,4 +21,25 @@ export function storeConfig(data) {
         commonHours: points[0].hours === points[1].hours ? points[0].hours : '',
         count, label: ['Временно недоступен', '1 магазин', '2 магазина'][count],
     }
+}
+
+export function storeRoute(point, mode = 'pd', fromMetro = false) {
+    const origin = fromMetro ? encodeURIComponent('Санкт-Петербург, метро ' + point.metro) : ''
+    const dest = encodeURIComponent('Санкт-Петербург, ' + point.address)
+    return 'https://yandex.ru/maps/2/saint-petersburg/?rtext=' + origin + '~' + dest + '&rtt=' + mode
+}
+
+export function storeSchema(points, site, common) {
+    return points.map(p => {
+        const coordinate = new URL(p.map).searchParams.get('pt')
+        const [longitude, latitude] = coordinate ? coordinate.split(',').map(Number) : []
+        return {
+            ...common,
+            '@id': site + (p.id === 'bukharest' ? '/#store' : '/#store-' + p.id),
+            address: { '@type': 'PostalAddress', streetAddress: p.address, addressLocality: 'Санкт-Петербург', addressCountry: 'RU' },
+            hasMap: p.map,
+            ...(coordinate && { geo: { '@type': 'GeoCoordinates', latitude, longitude } }),
+            ...(p.hours === HOURS_TEXT && { openingHours: OPENING_HOURS_SCHEMA }),
+        }
+    })
 }

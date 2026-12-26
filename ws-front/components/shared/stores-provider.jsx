@@ -6,8 +6,8 @@ import { storeConfig } from '@/lib/store-config.mjs'
 const Stores = createContext(storeConfig())
 export const useStores = () => useContext(Stores)
 
-export default function StoresProvider({ children }) {
-    const [config, setConfig] = useState(() => storeConfig())
+export default function StoresProvider({ children, initial }) {
+    const [config, setConfig] = useState(() => initial || storeConfig())
     const request = useRef(0)
     const refresh = useCallback(async () => {
         if (document.hidden) return

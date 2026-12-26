@@ -1,6 +1,4 @@
-// Store opening hours — the one place that says when the shop is open. Every page text and the LocalBusiness JSON-LD are built from it.
-// The value is the one the shop already published (contacts page, warranty, repair, delivery) and holds in the admin «Тексты и контакты»
-// → «Часы работы» («Ежедневно 11:00–21:00»). Change it here when the schedule changes.
+// Default hours before configuration. Individual pickup hours come from the stores setting.
 export const OPENS = '11:00'
 export const CLOSES = '21:00'
 

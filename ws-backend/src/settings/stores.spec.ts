@@ -38,3 +38,14 @@ test('saves only public fields and trims addresses', () => {
   const clean = validateStores({ ...config, extra: true, points: points.map(p => ({ ...p, address: ' ' + p.address, extra: true })) });
   expect(clean).toEqual(config);
 });
+
+test('checkout can bypass a cached point after a different server updates it', async () => {
+  const { SettingsService } = await import('./settings.service');
+  const findUnique = jest.fn().mockResolvedValueOnce({ value: config }).mockResolvedValueOnce({
+    value: { ...config, points: points.map(p => ({ ...p, active: false })) },
+  });
+  const settings = new SettingsService({ siteSetting: { findUnique } } as any);
+  await settings.get('stores');
+  const updated = await settings.get('stores', null, true);
+  expect(() => applyPickup(dto(), { deltype: 'pickup', pickupId: 'nevsky' }, updated)).toThrow();
+});

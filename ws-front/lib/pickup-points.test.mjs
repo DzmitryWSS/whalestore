@@ -19,3 +19,14 @@ test('store selection survives checkout navigation and can be changed', async ()
         delete globalThis.sessionStorage
     }
 })
+
+test('moving an active store requires new consent, unrelated edits preserve pickup', async () => {
+    const { rememberPickup, savedPickup, resolvePickup, pickupPoints } = await import('./pickup-points.mjs?moved')
+    rememberPickup('nevsky')
+    const moved = pickupPoints.map(p => ({ ...p, address: p.address + 'а' }))
+    assert.equal(resolvePickup(moved, savedPickup()), undefined)
+    rememberPickup('nevsky', moved[1].address)
+    assert.equal(resolvePickup(moved, savedPickup()).id, 'nevsky')
+    moved[1].active = false
+    assert.equal(resolvePickup(moved, savedPickup()), undefined)
+})

@@ -8,14 +8,13 @@ export function selectedPickup(id) {
 }
 
 const pickupKey = 'whale.pickup'
-
 let temporaryPickup
 
-export function rememberPickup(id) {
-    if (!selectedPickup(id)) return false
-    temporaryPickup = id
+export function rememberPickup(id, address = selectedPickup(id)?.address) {
+    if (!selectedPickup(id) || !address) return false
+    temporaryPickup = { id, address }
     try {
-        sessionStorage.setItem(pickupKey, id)
+        sessionStorage.setItem(pickupKey, JSON.stringify(temporaryPickup))
     } catch {
         // Keep the choice in memory if browser storage is unavailable.
     }
@@ -24,10 +23,17 @@ export function rememberPickup(id) {
 }
 
 export function savedPickup() {
-    if (temporaryPickup) return selectedPickup(temporaryPickup)
+    if (temporaryPickup) return temporaryPickup
     try {
-        return selectedPickup(sessionStorage.getItem(pickupKey))
-    } catch {
-        return undefined
-    }
+        const raw = sessionStorage.getItem(pickupKey)
+        const saved = selectedPickup(raw) || JSON.parse(raw)
+        if (selectedPickup(saved?.id) && typeof saved.address === 'string') {
+            temporaryPickup = { id: saved.id, address: saved.address }
+        }
+    } catch { /* Missing or invalid session storage. */ }
+    return temporaryPickup
+}
+
+export function resolvePickup(points, saved) {
+    return points.find(p => p.active && p.id === saved?.id && p.address === saved.address)
 }

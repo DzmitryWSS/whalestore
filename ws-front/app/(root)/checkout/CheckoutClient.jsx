@@ -23,7 +23,8 @@ import { cleanTitle } from '@/lib/titles'
 
 import PickupSelector from '@/components/shared/store-picker'
 import { useStores } from '@/components/shared/stores-provider'
-import { savedPickup, rememberPickup } from '@/lib/pickup-points.mjs'
+import { useSavedPickup } from '@/components/shared/use-pickup'
+import { resolvePickup, rememberPickup } from '@/lib/pickup-points.mjs'
 
 const WRENCH = (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.4-.6-.6-2.4z" /></svg>
@@ -83,8 +84,6 @@ const CheckoutClient = ({ quickLine }) => {
     const DLV = useDlvMap()
     const PAY = usePayConfig() // markups and visibility of payment methods from the admin («Цены и оплата»)
     useEffect(() => {
-        const saved = savedPickup()
-        if (saved) setForm(f => ({ ...f, pickupId: saved.id }))
         setMounted(true)
     }, [])
     // ?pay=dolyami — the method chosen by a payment tile on the product page
@@ -93,7 +92,7 @@ const CheckoutClient = ({ quickLine }) => {
         if (k && PAY.some(m => m.k === k)) setForm(f => ({ ...f, pay: k }))
     }, [PAY.map(m => m.k).join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    const [form, setForm] = useState({ name: '', phone: '', email: '', delivery: 'pickup', pickupId: '', addr: '', comment: '', pd: false, pay: quick ? DOLYAMI : 'cash', online: true })
+    const [form, setForm] = useState({ name: '', phone: '', email: '', delivery: 'pickup', addr: '', comment: '', pd: false, pay: quick ? DOLYAMI : 'cash', online: true })
     const [priceNote, setPriceNote] = useState('') // «цены обновились» / «товар недоступен» after the cart was re-priced
     const refreshed = useRef(false)
     const [sending, setSending] = useState(false)
@@ -114,7 +113,8 @@ const CheckoutClient = ({ quickLine }) => {
     const { points, count, label, refresh } = useStores()
     const [orderedPoint, setOrderedPoint] = useState(null)
     const noDelivery = !count && !Object.keys(DLV).some(key => key !== 'pickup')
-    const pickup = form.delivery === 'pickup' ? points.find(p => p.active && p.id === form.pickupId) : null
+    const saved = useSavedPickup()
+    const pickup = form.delivery === 'pickup' ? resolvePickup(points, saved) : null
     const d = DLV[form.delivery] || DLV.pickup
     // goods in the chosen payment method (cash price + markup, one formula: lib/pricing.js); services and delivery are not marked up
     const pm = payMethod(payKey)
@@ -307,9 +307,9 @@ const CheckoutClient = ({ quickLine }) => {
                                 })}
                             </div>
                             {form.delivery === 'pickup' ? (
-                                noDelivery ? <p role="status">Сейчас нет доступных способов получения. Позвоните нам по номеру <a href="tel:+79675368903">+7 (967) 536-89-03</a>.</p> : <PickupSelector value={form.pickupId} onChange={pickupId => {
-                                    rememberPickup(pickupId)
-                                    setForm(f => ({ ...f, pickupId }))
+                                noDelivery ? <p role="status">Сейчас нет доступных способов получения. Позвоните нам по номеру <a href="tel:+79675368903">+7 (967) 536-89-03</a>.</p> : <PickupSelector saved={saved} onChange={(id, address) => {
+                                    rememberPickup(id, address)
+                                    setMsg('')
                                 }} />
                             ) : (
                                 <label className="field" htmlFor="oa">{form.delivery === 'russia' ? 'Город и адрес или пункт СДЭК' : 'Адрес доставки'}
