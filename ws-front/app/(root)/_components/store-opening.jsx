@@ -1,10 +1,15 @@
+"use client"
+import { useStores } from '@/components/shared/stores-provider'
 export default function StoreOpening() {
+    const { points, banner } = useStores()
+    const point = points.find(p => p.id === 'nevsky')
+    if (!banner || !point.active) return null
     return (
         <aside className="box" style={{ marginTop: 16, display: 'grid', gap: 6 }}>
             <span className="eyebrow">Тестовое открытие</span>
-            <strong>Санкт-Петербург, Невский проспект, д. 150 · м. Площадь Восстания</strong>
+            <strong>Санкт-Петербург, {point.address} · м. {point.metro}</strong>
             <span className="muted">
-                Если вам удобнее забрать заказ на Невском, при оформлении выберите «Самовывоз», затем «Невский проспект, д. 150». После оформления заказа с вами свяжется менеджер, забронирует за вами устройство и будет ждать вас в магазине.
+                При оформлении выберите «Самовывоз», затем «{point.address}». После оформления заказа с вами свяжется менеджер, забронирует за вами устройство и будет ждать вас в магазине.
             </span>
         </aside>
     )

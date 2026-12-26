@@ -22,7 +22,8 @@ import { refreshCartLines } from '@/lib/refresh-cart'
 import { cleanTitle } from '@/lib/titles'
 
 import PickupSelector from '@/components/shared/store-picker'
-import { selectedPickup, savedPickup, rememberPickup } from '@/lib/pickup-points.mjs'
+import { useStores } from '@/components/shared/stores-provider'
+import { savedPickup, rememberPickup } from '@/lib/pickup-points.mjs'
 
 const WRENCH = (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.4-.6-.6-2.4z" /></svg>
@@ -110,7 +111,10 @@ const CheckoutClient = ({ quickLine }) => {
     const svcList = servicesFor(lines, SVC)
     const chosen = SVC.filter(x => svcSelected[x.k] && (!x.ipad || svcList.includes(x)))
     const svcTotal = chosen.reduce((a, x) => a + svcPrice(x, devTotal), 0)
-    const pickup = form.delivery === 'pickup' ? selectedPickup(form.pickupId) : null
+    const { points, count, label, refresh } = useStores()
+    const [orderedPoint, setOrderedPoint] = useState(null)
+    const noDelivery = !count && !Object.keys(DLV).some(key => key !== 'pickup')
+    const pickup = form.delivery === 'pickup' ? points.find(p => p.active && p.id === form.pickupId) : null
     const d = DLV[form.delivery] || DLV.pickup
     // goods in the chosen payment method (cash price + markup, one formula: lib/pricing.js); services and delivery are not marked up
     const pm = payMethod(payKey)
@@ -155,7 +159,7 @@ const CheckoutClient = ({ quickLine }) => {
         if (payable === null) { setMsg(dolyami.error ? 'Не удалось рассчитать стоимость Долями. Нажмите «Повторить расчёт»' : 'Считаем стоимость — секунду'); return }
         if (!form.name.trim()) { setMsg('Укажите имя'); return }
         if (form.phone.replace(/\D/g, '').length < 11) { setMsg('Укажите телефон полностью'); return }
-        if (form.delivery === 'pickup' && !pickup) { setMsg('Выберите магазин для самовывоза'); return }
+        if (form.delivery === 'pickup' && !pickup) { setMsg(count ? 'Выберите магазин для самовывоза' : 'Выберите доставку'); return }
         if (form.delivery !== 'pickup' && !form.addr.trim()) { setMsg('Укажите адрес доставки'); return }
         if (!form.pd) { setMsg('Нужно согласие на обработку персональных данных'); return }
 
@@ -203,6 +207,7 @@ const CheckoutClient = ({ quickLine }) => {
                 ['Промокод', applied ? `${applied.code} (−${rub(promoOff)})` : ''],
                 ['Итого', `${rub(sum)}${dlvNote ? ` ${dlvNote}` : ''}`],
             ], { name: form.name.trim(), phone: phoneDigits, email: form.email.trim(), consent: form.pd, totalSum: sum, promoCode: applied?.code, address: pickup ? pickup.address : form.addr.trim(), payload: { products, payment: { method: payKey, label: pm.n, online: payNow, ...(payingDolyami ? { goodsTotal: goods } : {}) }, deltype: form.delivery, ...(pickup && { pickupId: pickup.id, pickupAddress: pickup.address }), services: chosen.map(x => ({ name: x.n, price: svcPrice(x, devTotal) })) } })
+            setOrderedPoint(pickup)
             // goal only after the server accepted the order
             reachMetrikaGoal('order_success', { totalPrice: sum, productsCount: lines.length })
             reachMetrikaGoal('order_created', { totalPrice: sum, productsCount: lines.length })
@@ -218,6 +223,7 @@ const CheckoutClient = ({ quickLine }) => {
             window.scrollTo(0, 0)
         } catch (err) {
             console.error(err)
+            if (err?.response?.status === 400) refresh()
             const serverMsg = err?.response?.status === 400 && typeof err.response.data?.message === 'string' ? err.response.data.message : ''
             setMsg(serverMsg || 'Не удалось отправить заказ. Попробуйте ещё раз или позвоните нам.')
             toast.error('Ошибка при отправке заказа')
@@ -234,6 +240,7 @@ const CheckoutClient = ({ quickLine }) => {
                     <div className="done">
                         <span className="ok">{CHECK}</span>
                         <h2>{done === 'redirect' ? 'Заказ принят — переходим к оплате…' : 'Заявка принята'}</h2>
+                        {orderedPoint && <p>Самовывоз · <a href={orderedPoint.map} target="_blank" rel="noopener noreferrer">{orderedPoint.address} ↗</a><br/>м. {orderedPoint.metro} · {orderedPoint.hours}<br/>{orderedPoint.note}</p>}
                         <p>Сотрудник Whale Store позвонит по указанному номеру, чтобы подтвердить наличие, стоимость и детали получения.{done === 'nopay' ? ' Онлайн-оплата сейчас недоступна — сотрудник подскажет, как оплатить.' : ''}</p>
                         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
                             <Link href="/catalog" className="btn btn-ink">Вернуться в каталог</Link>
@@ -291,16 +298,16 @@ const CheckoutClient = ({ quickLine }) => {
                                 {Object.keys(DLV).map(k => {
                                     const x = DLV[k], on = form.delivery === k
                                     return (
-                                        <button key={k} type="button" className={`dopt${on ? ' on' : ''}`} role="radio" aria-checked={on} onClick={() => setForm({ ...form, delivery: k })}>
+                                        <button key={k} disabled={k === 'pickup' && !count} type="button" className={`dopt${on ? ' on' : ''}`} role="radio" aria-checked={on} onClick={() => setForm({ ...form, delivery: k })}>
                                             <b>{x.n}</b>
-                                            <small>{k === 'pickup' ? 'Из двух магазинов' : x.d}</small>
+                                            <small>{k === 'pickup' ? label : x.d}</small>
                                             <span>{x.tariff ? 'по тарифу' : (x.c ? `${x.from === false ? '' : 'от '}${rub(x.c)}` : '0 ₽')}</span>
                                         </button>
                                     )
                                 })}
                             </div>
                             {form.delivery === 'pickup' ? (
-                                <PickupSelector value={form.pickupId} onChange={pickupId => {
+                                noDelivery ? <p role="status">Сейчас нет доступных способов получения. Позвоните нам по номеру <a href="tel:+79675368903">+7 (967) 536-89-03</a>.</p> : <PickupSelector value={form.pickupId} onChange={pickupId => {
                                     rememberPickup(pickupId)
                                     setForm(f => ({ ...f, pickupId }))
                                 }} />
@@ -406,7 +413,7 @@ const CheckoutClient = ({ quickLine }) => {
                         {payingDolyami && goods !== null && <span className="fine" style={{ textAlign: 'right' }}>{dolyamiTile(goods)} — каждые 2 недели</span>}
                         <p className="price-note" style={{ margin: 0 }}>*Цены указаны с учетом скидки за наличный расчет. Стоимость товара может меняться в течение дня — актуальную информацию уточняйте у менеджеров перед оформлением заказа.</p>
                         <ConsentBox id="pd-order" checked={form.pd} onChange={(v) => setForm({ ...form, pd: v })} />
-                        <button className="btn btn-accent" type="submit" disabled={sending || payable === null}>{sending ? 'Отправляем…' : payNow && payable !== null ? `Оплатить ${rub(payable)}` : 'Подтвердить заказ'}</button>
+                        <button className="btn btn-accent" type="submit" disabled={sending || payable === null || (form.delivery === 'pickup' && !count)}>{sending ? 'Отправляем…' : payNow && payable !== null ? `Оплатить ${rub(payable)}` : 'Подтвердить заказ'}</button>
                         {payNow && <span className="fine" style={{ textAlign: 'right' }}>После подтверждения откроется страница оплаты Т-Банка{dlvNote ? '. Доставка оплачивается отдельно' : ''}</span>}
                         <span className="fine" role="status" style={{ color: '#B3261E' }}>{msg}</span>
                     </aside>

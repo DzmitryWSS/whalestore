@@ -30,3 +30,6 @@
  .nv-copy h2{font-size:21px}
 }
 @media(max-width:354px){.nv-actions:has(details[open])>a{float:none}}
+.nv-launch{overflow-wrap:anywhere}
+.nv-select{margin-top:16px;border:1px solid #ffffff66;padding:10px 18px;min-height:44px;background:white;color:#153363;border-radius:24px;font:inherit;cursor:pointer}
+.nv-select[aria-pressed=true]{color:#ccffec;background:transparent;border-color:#76e5bb}

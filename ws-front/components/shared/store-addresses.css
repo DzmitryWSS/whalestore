@@ -15,3 +15,6 @@
 }
 
 @media(max-width:1320px){.ws-locations .wrap .ws-halva{display:none}}
+.ws-locations .wrap{flex-wrap:wrap}
+.ws-locations .wrap>a{min-width:0;white-space:normal;overflow-wrap:anywhere;flex-wrap:wrap}
+.ws-locations .wrap>a small{font-size:inherit;color:#b1bfda}

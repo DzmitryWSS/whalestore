@@ -1,3 +1,4 @@
+import StoresProvider from '@/components/shared/stores-provider'
 import dynamic from 'next/dynamic';
 import '../site.css';
 
@@ -70,10 +71,12 @@ export default function RootLayout({
                 dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }}
             />
             <div className="antialiased min-h-screen flex flex-col">
+                <StoresProvider>
                 <Header />
                 
                 <main>{children}</main>
                 <Footer />
+                </StoresProvider>
                 
                 <MobileNav />
                 <CompareBar />
