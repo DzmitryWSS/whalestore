@@ -18,3 +18,8 @@
 .ws-locations .wrap{flex-wrap:wrap}
 .ws-locations .wrap>a{min-width:0;white-space:normal;overflow-wrap:anywhere;flex-wrap:wrap}
 .ws-locations .wrap>a small{font-size:inherit;color:#b1bfda}
+.ws-locations .wrap>a small{font-variant-numeric:tabular-nums}
+@media(min-width:711px){.ws-locations .wrap>a small{margin-left:5px}}
+@media(max-width:1350px){.ws-locations .wrap:has(small) .ws-shipping,.ws-locations .wrap:has(small) .ws-halva{display:none}}
+@media(max-width:1100px){.ws-locations .wrap:has(small) a span{display:none}}
+@media(max-width:710px){.ws-locations .wrap>a small{width:100%;margin-left:14px}.ws-locations .wrap>a:nth-child(2){justify-self:start}}

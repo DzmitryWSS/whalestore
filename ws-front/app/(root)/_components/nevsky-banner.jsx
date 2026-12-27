@@ -1,4 +1,5 @@
 "use client"
+import { openingNote } from '@/lib/store-config.mjs'
 import { useStores } from '@/components/shared/stores-provider'
 import { usePickupPoint } from '@/components/shared/use-pickup'
 import { rememberPickup } from '@/lib/pickup-points.mjs'
@@ -15,9 +16,13 @@ export default function NevskyBanner() {
             <div className="wrap">
                 <aside className="nv-launch" aria-label={title}>
                     <div className="nv-copy">
-                        <span>Тестовое открытие</span>
                         <h2>{title}</h2>
-                        <p>{point.address} · м. {point.metro}</p>
+                        <p className="nv-message">{openingNote}</p>
+                        <p>{point.address}<span>м. {point.metro}</span></p>
+                    </div>
+                    <div className="nv-hours">
+                        <span>Режим работы</span>
+                        <strong>{point.hours}</strong>
                     </div>
                     <div className="nv-actions">
                         <a href="/contacts#nevsky-map" onClick={event => {
@@ -29,8 +34,7 @@ export default function NevskyBanner() {
                         {point.active ? <details>
                             <summary>Как забрать заказ <ChevronDown size={16}/></summary>
                             <div>
-                                <strong>{point.hours}</strong>
-                                <p>Выберите этот магазин сейчас или укажите его при оформлении заказа. Менеджер свяжется с вами, забронирует за вами устройство и будет ждать вас в магазине.</p>
+                                <p>Выберите Невский здесь или при оформлении заказа. Менеджер свяжется с вами, забронирует устройство и будет ждать вас в магазине.</p>
                                 <button type="button" className="nv-select" aria-pressed={chosen?.id === point.id}
                                     onClick={() => rememberPickup(point.id, point.address)}>
                                     {chosen?.id === point.id ? '✓ Выбрано для самовывоза' : 'Забрать здесь'}

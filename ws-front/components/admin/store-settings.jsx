@@ -1,7 +1,7 @@
 "use client"
 import { useEffect, useState } from 'react'
 import { api, Card, Loading } from './kit'
-import { storeConfig } from '@/lib/store-config.mjs'
+import { openingNote, storeConfig } from '@/lib/store-config.mjs'
 
 const fields = [
   ['address', 'Адрес', 90], ['metro', 'Метро', 60],
@@ -70,12 +70,13 @@ export default function StoreSettings() {
           })}
         </div>
         {!preview.count && <strong role="alert">Самовывоз будет отключён в обоих магазинах. Проверьте, что в разделе «Доставка» включён хотя бы один способ получения.</strong>}
-        <label><input type="checkbox" checked={draft.banner} onChange={e => change({ banner: e.target.checked })}/> Показывать объявление о тестовом открытии второго магазина</label>
+        <label><input type="checkbox" checked={draft.banner} onChange={e => change({ banner: e.target.checked })}/> Показывать объявление о техническом открытии второго магазина</label>
         <label className="fld">Заголовок баннера<input className="in" value={draft.title} required maxLength={60} onChange={e => change({ title: e.target.value })}/></label>
-        {draft.banner && <div style={{ background: '#101e37', color: '#fff', padding: 20, borderRadius: 18, overflowWrap: 'anywhere' }}>
-          <small>Тестовое открытие</small>
+        {draft.banner && <div style={{ background: '#dceeff', color: '#10294b', padding: 20, borderRadius: 10, overflowWrap: 'anywhere' }}>
           <div style={{ fontSize: 24, fontWeight: 600, marginBlock: 6 }}>{draft.title}</div>
+          <p>{openingNote}</p>
           {draft.points[1].address} · м. {draft.points[1].metro}
+          <div>{draft.points[1].hours}</div>
           {!draft.points[1].active && <div>Самовывоз временно недоступен</div>}
         </div>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

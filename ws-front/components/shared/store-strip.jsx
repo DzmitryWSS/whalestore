@@ -1,4 +1,5 @@
 "use client"
+import { compactHours } from '@/lib/site-hours'
 import { Clock3, MapPin } from 'lucide-react'
 import { useStores } from '@/components/shared/stores-provider'
 import './store-addresses.css'
@@ -11,7 +12,7 @@ export default function StoreStrip() {
                 {points.map(p => (
                     <a key={p.id} href={p.map} target="_blank" rel="noopener noreferrer" title={'м. ' + p.metro}>
                         <MapPin size={15} aria-hidden="true" />
-                        {p.address}<span> · м. {p.metro}</span>{!commonHours && <small> · {p.hours}</small>}
+                        {p.address}<span> · м. {p.metro}</span>{!commonHours && <small>{compactHours(p.hours)}</small>}
                     </a>
                 ))}
                 {commonHours && <span><Clock3 size={15} aria-hidden="true" />{commonHours}</span>}

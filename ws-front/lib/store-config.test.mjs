@@ -1,12 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { storeConfig } from './store-config.mjs'
+import { storeConfig, storeSchema } from './store-config.mjs'
 import { HOURS_TEXT } from './site-hours.js'
 
 test('both stores are available before the first save', () => {
     const config = storeConfig('')
     assert.equal(config.count, 2)
-    assert.equal(config.commonHours, HOURS_TEXT)
+    assert.equal(config.commonHours, '')
+    assert.equal(config.points[0].hours, HOURS_TEXT)
+    assert.equal(config.points[1].hours, 'Ежедневно с 13:00 до 20:00')
+    assert.deepEqual(storeSchema(config.points, '', {}).map(s => s.openingHours), ['Mo-Su 11:00-21:00', 'Mo-Su 13:00-20:00'])
+    assert.equal(storeConfig({ points: [{ id: 'nevsky', hours: HOURS_TEXT }] }).commonHours, HOURS_TEXT)
     assert.equal(config.points[1].address, 'Невский проспект, д. 150')
 })
 test('independent schedules, closed stores and hidden announcement', () => {
@@ -29,7 +33,7 @@ test('changed address replaces original map and uses encoded query', () => {
 })
 
 test('two distinct store records and no stale coordinates or hours', async () => {
-    const { storeSchema, storeRoute } = await import('./store-config.mjs')
+    const { storeRoute } = await import('./store-config.mjs')
     const { points } = storeConfig({ points: [{ id: 'nevsky', address: 'Новый адрес', hours: 'По выходным' }] })
     const [first, second] = storeSchema(points, 'https://whalestore.ru', {})
     assert.notEqual(first['@id'], second['@id'])

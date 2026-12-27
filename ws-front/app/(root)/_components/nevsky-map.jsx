@@ -1,7 +1,7 @@
 "use client"
 import StoreActions from '@/components/shared/store-actions'
 import { useStores } from '@/components/shared/stores-provider'
-import { storeRoute } from '@/lib/store-config.mjs'
+import { openingNote, storeRoute } from '@/lib/store-config.mjs'
 import { Footprints, Navigation, ArrowUpRight } from 'lucide-react'
 import './nevsky-map.css'
 
@@ -13,9 +13,10 @@ export default function NevskyMap() {
             <iframe title={point.address + " на Яндекс Картах"} loading="lazy"
                 src={point.original ? "https://yandex.ru/map-widget/v1/?ll=30.372965%2C59.928298&pt=30.372965%2C59.928298&z=17" : point.widget} />
             <div className="box">
-                <span className="eyebrow">{banner ? 'Тестовое открытие' : 'Магазин'}</span>
+                <span className="eyebrow">Магазин</span>
                 <a className="addr-big" href={point.map} target="_blank" rel="noopener noreferrer">{point.address} <ArrowUpRight size={20}/></a>
                 <strong>{point.hours}</strong>
+                {banner && <p>{openingNote}</p>}
                 {!point.active && <small>Самовывоз временно недоступен</small>}
                 {point.note && <p>{point.note}</p>}
                 {point.original ? <p>От метро «{point.metro}» идите по чётной стороне Невского проспекта в сторону площади Александра Невского до дома 150.</p> : <p>м. {point.metro}</p>}

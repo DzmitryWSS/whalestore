@@ -22,7 +22,7 @@ test('no page or component writes the hours by hand any more (they all come from
 
 test('the places that show the hours import them, and the LocalBusiness JSON-LD carries openingHours', () => {
   const file = (p) => readFileSync(join(root, p), 'utf8')
-  assert.match(file('lib/store-config.mjs'), /hours: p\?\.hours \|\| HOURS_TEXT/)
+  assert.match(file('lib/store-config.mjs'), /hours: p\?\.hours \|\| .*NEVSKY_HOURS : HOURS_TEXT/)
   for (const p of ['components/shared/store-strip.jsx', 'components/shared/store-picker.jsx',
     'app/(root)/_components/nevsky-banner.jsx', 'app/(root)/_components/nevsky-map.jsx',
     'components/shared/footer.jsx', 'app/(root)/_components/map-block.jsx']) {

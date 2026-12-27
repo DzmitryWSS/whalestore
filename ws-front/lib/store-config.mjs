@@ -1,5 +1,7 @@
 import { pickupPoints } from './pickup-points.mjs'
-import { HOURS_TEXT, OPENING_HOURS_SCHEMA } from './site-hours.js'
+import { HOURS_TEXT, OPENING_HOURS_SCHEMA, NEVSKY_HOURS, NEVSKY_SCHEMA } from './site-hours.js'
+
+export const openingNote = 'До 31 декабря работаем в режиме технического открытия. Заходите, будем рады вас видеть!'
 
 export function storeConfig(data) {
     const points = pickupPoints.map(base => {
@@ -10,7 +12,7 @@ export function storeConfig(data) {
         const query = encodeURIComponent('Санкт-Петербург, ' + address)
         return {
             id: base.id, address, metro, active: p?.active !== false, original,
-            note: p?.note || '', hours: p?.hours || HOURS_TEXT,
+            note: p?.note || '', hours: p?.hours || (base.id === 'nevsky' ? NEVSKY_HOURS : HOURS_TEXT),
             map: address === base.address ? base.map : 'https://yandex.ru/maps/2/saint-petersburg/?text=' + query,
             widget: 'https://yandex.ru/map-widget/v1/?text=' + query,
         }
@@ -39,6 +41,7 @@ export function storeSchema(points, site, common) {
             address: { '@type': 'PostalAddress', streetAddress: p.address, addressLocality: 'Санкт-Петербург', addressCountry: 'RU' },
             hasMap: p.map,
             ...(coordinate && { geo: { '@type': 'GeoCoordinates', latitude, longitude } }),
+            ...(p.hours === NEVSKY_HOURS && { openingHours: NEVSKY_SCHEMA }),
             ...(p.hours === HOURS_TEXT && { openingHours: OPENING_HOURS_SCHEMA }),
         }
     })
